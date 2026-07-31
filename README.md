@@ -368,11 +368,40 @@ disabled.
 | Language | Go 1.26, standard-library router |
 | Database | SQLite via `modernc.org/sqlite` — pure Go, no cgo, no server |
 | Frontend | htmx 2.0.10, served from the binary |
-| Styling | One hand-written stylesheet, no build step |
+| Design | Material Design 3, one hand-written stylesheet, no build step |
 | Dependencies | Two: the SQLite driver and `x/crypto` for bcrypt |
 
 Templates and assets are embedded, so `go build ./cmd/pos` produces a single
 file you can copy to the counter machine.
+
+### Material Design 3
+
+The interface follows MD3, implemented directly in CSS rather than through
+`@material/web`. The component library would have brought an npm build step and
+a runtime JavaScript dependency into a project whose whole shape is *one binary,
+two dependencies, no build*, and its Lit custom elements sit awkwardly under
+htmx's swapping.
+
+Colour is the part worth explaining. MD3 derives every role from tonal palettes
+generated in HCT, a colour space CSS cannot express. These palettes are written
+in OKLCH instead — perceptually uniform in the same way, close enough that the
+ramps read correctly — with tone mapped to lightness and chroma tapering at both
+ends so tone 0 and 100 land on true black and white. Roles resolve through
+`light-dark()`, so one declaration serves both schemes. On top of that sit the
+MD3 type scale, shape scale, five elevation levels, the emphasized and standard
+easing curves, and state-layer opacities.
+
+Interaction is drawn the MD3 way: a translucent layer of the content colour over
+the component, not a swap to a different background. Buttons, navigation items,
+chips, product tiles, keypad keys and list rows all share that one mechanism.
+
+Two deliberate departures. MD3 is designed for consumer mobile, and its default
+density costs real information on the back-office screens, so tables stay
+compact and a toolbar filter renders as a short outlined control rather than the
+56px filled field used for data entry — a dropdown above a table is a control,
+not a form. And Roboto, MD3's type family, ships inside the binary as a single
+37 KB variable font rather than being fetched from a CDN, because the till is
+meant to keep working with the network unplugged.
 
 ### Money
 
@@ -545,4 +574,7 @@ node docs/capture.mjs "<pos_session cookie>"
 ```
 
 [docs/capture.mjs](docs/capture.mjs) drives Chrome over the DevTools protocol —
-same viewport, same theme, same data every time.
+same viewport, same theme, same data every time. It opens its own shift and
+fills its own basket, and reads the receipt's sale id off the sales list rather
+than hardcoding one, so the whole set regenerates from a freshly seeded
+database with no clicking beforehand.

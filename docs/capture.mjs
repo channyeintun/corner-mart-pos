@@ -77,6 +77,11 @@ async function goto(url) {
       document.documentElement.style.setProperty('scrollbar-width','none');
     `,
   });
+  // Roboto is self-hosted and loads with font-display: swap, so without this
+  // the first shot of a run can catch the fallback face mid-swap.
+  await send('Runtime.evaluate', {
+    expression: 'document.fonts.ready', awaitPromise: true,
+  });
   await sleep(250);
 }
 
@@ -127,6 +132,34 @@ async function evaluate(expression) {
   await sleep(900);
 }
 
+// --- setup ------------------------------------------------------------------
+
+// The till shots need a shift open and something in the basket. Doing it here
+// rather than by hand is what lets the whole set be regenerated from a freshly
+// seeded database.
+async function prepareTill() {
+  await goto('/shifts');
+  const open = await send('Runtime.evaluate', {
+    expression: `!!document.querySelector('[hx-get="/shifts/open"]')`,
+    returnByValue: true,
+  });
+  if (open.result.value) {
+    await click('[hx-get="/shifts/open"]');
+    await evaluate(`
+      const f = document.getElementById('float');
+      if (f) { f.value = '150.00'; f.dispatchEvent(new Event('input', {bubbles:true})); }
+      document.querySelector('dialog.modal form')?.requestSubmit();
+    `);
+  }
+  await goto('/register');
+  await evaluate(`
+    // Cola, crisps, milk — a basket that shows a few different lines.
+    [0, 1, 4].forEach((i, n) => setTimeout(
+      () => document.querySelectorAll('.tile')[i]?.click(), n * 450));
+  `);
+  await sleep(2200);
+}
+
 // --- the tour ---------------------------------------------------------------
 
 // Sign-in is the only page that needs no session.
@@ -136,6 +169,8 @@ await shot('login');
 await send('Network.setCookie', {
   name: 'pos_session', value: SESSION, domain: 'localhost', path: '/',
 });
+
+await prepareTill();
 
 await goto('/');
 await shot('dashboard', { fullPage: true });
@@ -231,8 +266,19 @@ await shot('settings', { fullPage: true });
 await goto('/staff');
 await shot('staff', { fullPage: true });
 
-// The receipt renders on its own minimal page.
-await goto('/sales/883/receipt');
+// The receipt renders on its own minimal page. Read the id off the sales list
+// rather than hardcoding one, so a reseed doesn't quietly break the shot.
+await goto('/sales?period=all');
+const { result: latest } = await send('Runtime.evaluate', {
+  expression: `document.querySelector('#sale-results a[href*="/sales/"]')?.getAttribute('href')
+               ?.match(/\\/sales\\/(\\d+)/)?.[1] || ''`,
+  returnByValue: true,
+});
+if (!latest.value) {
+  console.error('no sale found to render a receipt for');
+  process.exit(1);
+}
+await goto(`/sales/${latest.value}/receipt`);
 await shot('receipt');
 
 ws.close();
