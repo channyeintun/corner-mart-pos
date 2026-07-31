@@ -476,6 +476,7 @@ same tools, so the feature behaves identically.
 | *That took too long* | The model is genuinely too slow on this hardware for that question. Ask something narrower. |
 | Answers with no **where these figures came from** | The model answered without consulting the shop, which usually means it does not support tool calling. Check the model, not the POS. |
 | Wrong language, with a note under the answer | A small model reaching for the wrong script. The figures above it still came from the database. |
+| A red warning about a figure not in the shop's records | The model stated an amount no tool returned — it derived or mistyped it. Open the working and use the figures there, not the ones in the sentence. |
 
 ### What it can and cannot do
 
@@ -492,8 +493,16 @@ through the same screens and the same audit trail as always.
 Every answer carries its working. Expand **where these figures came from** and
 you see each tool that ran, its arguments, and exactly what the database
 returned — which is the difference between a figure you can act on and a number
-that merely looks plausible. The system prompt forbids stating any figure that
-did not come from a tool result, and the trace is how you check it kept to that.
+that merely looks plausible.
+
+And every amount is checked before you see it. The system prompt forbids stating
+a figure that did not come from a tool result, but a prompt is an instruction a
+model may ignore, and the trace is collapsed by default so nobody reads it until
+something already looks wrong. So each amount in an answer is matched against
+what the tools actually returned this turn, and an amount that appears in none
+of them is called out in red above the answer. The failure worth catching is not
+an invented report — it is the quiet one, `$10,859.54` restated as `$10,589.54`,
+which reads as entirely plausible and gets acted on.
 
 The tools cover trading (`sales_summary`, `top_products`, `sales_by_category`),
 stock (`stock_overview`, `low_stock`, `find_product`, `dead_stock`), money out

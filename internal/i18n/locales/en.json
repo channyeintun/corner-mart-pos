@@ -109,6 +109,7 @@
   "assistant.subtitle": "Ask about your own shop. The model runs on this machine — nothing leaves the premises.",
   "assistant.thinking": "Thinking…",
   "assistant.took_too_long": "That took too long. Try a narrower question.",
+  "assistant.unsupported_figures": "This answer contains a figure that does not appear in the shop's records. Check the working below before acting on it.",
   "assistant.went_wrong": "The assistant could not answer that.",
   "assistant.what_it_can_see": "What it can see",
   "assistant.where_this_came_from": "Where these figures came from",

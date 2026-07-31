@@ -33,6 +33,7 @@ type Reader interface {
 	DeadStock(ctx context.Context, since time.Time, limit int) ([]models.Product, error)
 	ExpenseTotal(ctx context.Context, from, to time.Time) (money.Amount, error)
 	SupplierInvoices(ctx context.Context, status string, supplierID int64, limit int) ([]models.SupplierInvoice, error)
+	OutstandingPayables(ctx context.Context, today time.Time) (store.PayablesOwed, error)
 	CheckLedger(ctx context.Context) (store.LedgerHealth, error)
 	Settings(ctx context.Context) (store.Settings, error)
 }
@@ -249,29 +250,41 @@ func ShopTools(r Reader, now func() time.Time) *Toolset {
 			Schema:      map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		Run: func(ctx context.Context, _ json.RawMessage) (string, error) {
-			invoices, err := r.SupplierInvoices(ctx, "open", 0, 50)
+			// The totals come from SQL, not from summing the listing below.
+			// The listing is capped; a total assembled from it would be short
+			// for any shop past the cap and would not say so.
+			owed, err := r.OutstandingPayables(ctx, now())
 			if err != nil {
 				return "", err
 			}
-			if len(invoices) == 0 {
+			if owed.Count == 0 {
 				return "Nothing is outstanding to suppliers.", nil
 			}
 			c := cur(ctx)
-			var total, overdue money.Amount
-			today := now()
 			var b strings.Builder
+			fmt.Fprintf(&b, "Owed to suppliers: %s%s across %d invoices, of which %s%s on %d invoices is overdue.",
+				c, owed.Total, owed.Count, c, owed.Overdue, owed.OverdueCount)
+
+			const show = 20
+			invoices, err := r.SupplierInvoices(ctx, "outstanding", 0, show)
+			if err != nil {
+				return "", err
+			}
+			if len(invoices) > 0 {
+				b.WriteString("\nThe soonest due:\n")
+			}
 			for _, inv := range invoices {
-				total += inv.Outstanding()
-				late := inv.DueOn.Before(today)
-				if late {
-					overdue += inv.Outstanding()
-				}
+				// DaysOverdue compares calendar dates and already treats an
+				// invoice due today as not yet late.
 				fmt.Fprintf(&b, "- %s to %s: %s%s outstanding, due %s%s\n",
 					inv.InvoiceNo, inv.SupplierName, c, inv.Outstanding(),
-					inv.DueOn.Format("2 Jan 2006"), ifLate(late))
+					inv.DueOn.Format("2 Jan 2006"), ifLate(inv.DaysOverdue() > 0))
 			}
-			return fmt.Sprintf("Owed to suppliers: %s%s in total, of which %s%s is overdue.\n%s",
-				c, total, c, overdue, b.String()), nil
+			if owed.Count > len(invoices) {
+				fmt.Fprintf(&b, "(%d more not listed; the totals above cover all of them.)\n",
+					owed.Count-len(invoices))
+			}
+			return b.String(), nil
 		},
 	})
 
@@ -284,7 +297,10 @@ func ShopTools(r Reader, now func() time.Time) *Toolset {
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			a := decode(args)
 			from, to, label := period(a.Period, now())
-			total, err := r.ExpenseTotal(ctx, from, to)
+			// period() hands back a half-open window but ExpenseTotal's SQL is
+			// inclusive at both ends, so the last day has to come off or the
+			// next period's costs land in this one.
+			total, err := r.ExpenseTotal(ctx, from, to.AddDate(0, 0, -1))
 			if err != nil {
 				return "", err
 			}
@@ -305,12 +321,25 @@ func ShopTools(r Reader, now func() time.Time) *Toolset {
 			}
 			c := cur(ctx)
 			var b strings.Builder
-			fmt.Fprintf(&b, "Debits and credits both total %s%s across %d journal entries. ",
-				c, h.TotalDebits, h.EntryCount)
+			// Compared, not asserted. Printing one side and calling it "both"
+			// reports a broken ledger as a sound one, which is the single
+			// worst thing this particular tool could do.
+			if h.TotalDebits == h.TotalCredits {
+				fmt.Fprintf(&b, "Debits and credits both total %s%s across %d journal entries. ",
+					c, h.TotalDebits, h.EntryCount)
+			} else {
+				fmt.Fprintf(&b, "Debits total %s%s but credits total %s%s across %d journal entries — "+
+					"a gap of %s%s, which should never happen and needs looking at. ",
+					c, h.TotalDebits, c, h.TotalCredits, h.EntryCount,
+					c, (h.TotalDebits - h.TotalCredits).Abs())
+			}
 			if len(h.UnbalancedIDs) == 0 {
 				b.WriteString("No entry is unbalanced. ")
 			} else {
 				fmt.Fprintf(&b, "%d entries are unbalanced, which needs looking at. ", len(h.UnbalancedIDs))
+			}
+			if h.OrphanLines > 0 {
+				fmt.Fprintf(&b, "%d journal lines belong to no entry at all. ", h.OrphanLines)
 			}
 			if h.EquationGap == 0 {
 				b.WriteString("Assets equal liabilities plus equity exactly. ")
@@ -322,6 +351,9 @@ func ShopTools(r Reader, now func() time.Time) *Toolset {
 			} else {
 				fmt.Fprintf(&b, "%d products carry a quantity that disagrees with their movements.",
 					len(h.DriftingProducts))
+			}
+			if !h.OK() {
+				b.WriteString(" Overall these books do not pass every check.")
 			}
 			return b.String(), nil
 		},

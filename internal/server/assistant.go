@@ -92,6 +92,21 @@ func (s *Server) postAssistantAsk(w http.ResponseWriter, r *http.Request) {
 		// script. The figures are still shown, with a note, because they are
 		// usually right even when the words around them cannot be read.
 		entry.WrongLanguage = answer.WrongLanguage
+		// A figure nobody can trace back to the books is the one kind of wrong
+		// answer that looks exactly like a right one, so it is said plainly
+		// rather than left for the operator to notice.
+		entry.Unsupported = answer.Unsupported
+		if len(answer.Unsupported) > 0 {
+			// The amounts and the tools that ran are enough to investigate.
+			// The question itself is free text a shopkeeper typed and can name
+			// a customer, so it stays out of the log.
+			tools := make([]string, 0, len(answer.Trace))
+			for _, t := range answer.Trace {
+				tools = append(tools, t.Tool)
+			}
+			s.log.Warn("assistant stated a figure no tool returned",
+				"amounts", answer.Unsupported, "tools", tools)
+		}
 	case errors.Is(err, assistant.ErrUnavailable):
 		entry.Error = cat.T("assistant.model_unreachable")
 	case errors.Is(err, assistant.ErrTimedOut),
@@ -129,6 +144,9 @@ type assistantExchange struct {
 	// WrongLanguage means the answer came back in a script the reader probably
 	// cannot read.
 	WrongLanguage bool
+
+	// Unsupported holds any amount in the answer that no tool produced.
+	Unsupported []string
 }
 
 // decodeHistory reads the conversation the page posted back.

@@ -393,7 +393,12 @@ func (s *Server) postLanguage(w http.ResponseWriter, r *http.Request) {
 			back += "?" + u.RawQuery
 		}
 	}
-	if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") {
+	// A backslash survives path parsing but browsers resolve "/\\evil.com" as an
+	// authority, so it is a redirect off-site wearing a relative path's clothes.
+	// CSRF and SameSite already gate this endpoint; that is a reason to keep the
+	// check cheap, not a reason to skip it.
+	if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") ||
+		strings.ContainsAny(back, "\\\r\n") {
 		back = "/"
 	}
 	if isHTMX(r) {

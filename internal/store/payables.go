@@ -345,3 +345,38 @@ func (s *Store) ExpenseAccounts(ctx context.Context) ([]models.Account, error) {
 	}
 	return out, nil
 }
+
+// PayablesOwed is what the shop owes its suppliers right now.
+type PayablesOwed struct {
+	Total        money.Amount // outstanding across every unpaid invoice
+	Overdue      money.Amount // the part of it past its due date
+	Count        int
+	OverdueCount int
+}
+
+// OutstandingPayables totals supplier debt in SQL.
+//
+// Summing a page of invoices in Go was how this went wrong: the list is capped,
+// so a shop past the cap got a total that was quietly short, presented as if it
+// were complete. An aggregate cannot be a partial sum.
+//
+// today must be the shop's local calendar date. due_on is stored as a bare
+// YYYY-MM-DD string, so comparing it to a timestamp mixes a calendar date with
+// an instant and makes an invoice "overdue" partway through the day it is
+// actually due. Comparing two date strings is the whole fix.
+func (s *Store) OutstandingPayables(ctx context.Context, today time.Time) (PayablesOwed, error) {
+	var owed PayablesOwed
+	date := today.Format("2006-01-02")
+	err := s.db.QueryRowContext(ctx, `
+		SELECT COALESCE(SUM(total_cents - paid_cents), 0),
+		       COALESCE(SUM(CASE WHEN due_on < ? THEN total_cents - paid_cents ELSE 0 END), 0),
+		       COUNT(*),
+		       COALESCE(SUM(CASE WHEN due_on < ? THEN 1 ELSE 0 END), 0)
+		FROM supplier_invoices
+		WHERE status IN ('open', 'part_paid')`, date, date).
+		Scan(&owed.Total, &owed.Overdue, &owed.Count, &owed.OverdueCount)
+	if err != nil {
+		return PayablesOwed{}, wrap("total outstanding payables", err)
+	}
+	return owed, nil
+}

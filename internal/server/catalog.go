@@ -589,9 +589,11 @@ func (s *Server) getProductImage(w http.ResponseWriter, r *http.Request) {
 	h.Set("Content-Type", "image/jpeg")
 	h.Set("ETag", etag)
 	if queryString(r, "v") != "" {
-		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+		// private: this needs a session, so a shared proxy has no business
+		// keeping a copy for the next person through it.
+		h.Set("Cache-Control", "private, max-age=31536000, immutable")
 	} else {
-		h.Set("Cache-Control", "public, max-age=60")
+		h.Set("Cache-Control", "private, max-age=60")
 	}
 	if match := r.Header.Get("If-None-Match"); match == etag {
 		w.WriteHeader(http.StatusNotModified)

@@ -63,6 +63,9 @@
             {{end}}
           </details>
         {{end}}
+        {{if .Exchange.Unsupported}}
+          <p class="ask__warn">{{t "assistant.unsupported_figures"}}</p>
+        {{end}}
         {{if .Exchange.WrongLanguage}}
           <p class="tiny faint mt-2">{{t "assistant.wrong_language"}}</p>
         {{end}}

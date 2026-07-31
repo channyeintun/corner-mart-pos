@@ -38,6 +38,11 @@ type Answer struct {
 	// WrongLanguage is set when the model answered in a script the reader
 	// cannot be expected to read, and would not correct it when asked.
 	WrongLanguage bool
+
+	// Unsupported lists monetary amounts the answer states that appear in none
+	// of the tool results. Empty is the normal case; anything here means a
+	// figure reached the screen without having come from the books.
+	Unsupported []string
 }
 
 // The system prompt, and why it is shaped like this.
@@ -110,6 +115,7 @@ func (a *Agent) Run(ctx context.Context, history []Message, question string) (An
 				out.Text = "I could not work that one out."
 			}
 			out.Text, out.WrongLanguage = a.ensureLanguage(ctx, lang, msgs, out.Text)
+			out.Unsupported = UnsupportedFigures(out.Text, out.Trace)
 			return out, nil
 		}
 
@@ -153,6 +159,7 @@ func (a *Agent) Run(ctx context.Context, history []Message, question string) (An
 	if out.Text == "" {
 		out.Text = "I gathered the figures but could not summarise them."
 	}
+	out.Unsupported = UnsupportedFigures(out.Text, out.Trace)
 	return out, nil
 }
 

@@ -2146,3 +2146,18 @@
   .ask__list { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
   .ask__list li { margin-bottom: var(--sp-1); }
 }
+
+@layer screens {
+  /* A figure that came from nowhere is the one wrong answer that looks like a
+     right one, so its warning is not a faint footnote. */
+  .ask__warn {
+    max-width: min(46rem, 100%);
+    margin-top: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3);
+    border-radius: var(--shape-s);
+    background: var(--error-container);
+    color: var(--on-error-container);
+    font: var(--body-m);
+    letter-spacing: var(--ls-body-m);
+  }
+}

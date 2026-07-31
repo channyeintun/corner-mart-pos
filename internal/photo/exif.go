@@ -70,12 +70,15 @@ func exifOrientation(raw []byte) int {
 		return upright
 	}
 	off := int(bo.Uint32(tiff[4:8]))
-	if off < 8 || off+2 > len(tiff) {
+	// Compared as a remaining length rather than off+2, which wraps negative on
+	// a 32-bit build for an offset near MaxInt32 and passes a check it should
+	// fail.
+	if off < 8 || off > len(tiff)-2 {
 		return upright
 	}
 	count := int(bo.Uint16(tiff[off : off+2]))
 	entries := tiff[off+2:]
-	if count < 0 || count*12 > len(entries) {
+	if count < 0 || count > len(entries)/12 {
 		return upright
 	}
 	for e := 0; e < count; e++ {
