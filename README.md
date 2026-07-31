@@ -3,6 +3,9 @@
 A point-of-sale system for a single convenience store. One binary, one SQLite
 file, no services to run and nothing to configure before the first sale.
 
+The interface is available in **English and Burmese (မြန်မာ)** — see
+[Languages](#languages).
+
 ```bash
 go run ./cmd/pos
 ```
@@ -25,7 +28,7 @@ Every screenshot below is of the running application with that seed data.
 
 - [At the till](#at-the-till) · [Cash and shifts](#cash-and-shifts) · [Stock](#stock)
 - [Buying](#buying) · [Sales history](#sales-history) · [Insight](#insight)
-- [Accounting](#accounting) · [Setup](#setup)
+- [Accounting](#accounting) · [Setup](#setup) · [Languages](#languages)
 - [How it is built](#how-it-is-built) · [Configuration](#configuration) · [Tests](#tests)
 
 ---
@@ -358,6 +361,55 @@ Three roles. **Cashiers** get the register, sales, inventory, and customers.
 **Managers** add purchasing, reports, accounting, and voids. **Admins** manage
 staff, settings, and the chart of accounts. The last active admin cannot be
 disabled.
+
+---
+
+## Languages
+
+![The till in Burmese](docs/screenshots/burmese.png)
+
+The whole interface is translated into Burmese: the navigation, every screen,
+every dialog, the messages that pop up after an action, and the page titles.
+The screenshot above is the same till as [At the till](#at-the-till), with one
+click on **မြန်မာ** in the top bar.
+
+- **Each till chooses for itself.** The choice is remembered per browser, so the
+  counter machine can run in Burmese while the office laptop stays in English.
+- **The shop sets the default.** **Settings → Language** decides what a browser
+  that has never chosen starts in. A till's own choice always wins over it —
+  the person at the counter picked it, and a settings change made in the office
+  should not reach over and switch their screen mid-shift.
+- **Failing that, the browser is asked.** `Accept-Language` decides, so a
+  Burmese-configured device gets Burmese on first load without anyone touching
+  a setting.
+
+Dates follow the language: months are written out as Burmese writes them rather
+than clipped to an English-style abbreviation, which is unreadable in Burmese.
+
+Two things stay as they are, deliberately:
+
+- **Your own data.** Product names, category names, suppliers and customers are
+  shown exactly as you typed them. Nothing in the app rewrites what the shop
+  entered — you can name a category in Burmese and it will read in Burmese
+  everywhere, in both languages.
+- **Amounts.** Prices, quantities and totals use Latin digits, which is what
+  Myanmar retail uses on shelf labels and receipts.
+
+Burmese needs a script Roboto does not carry, so Noto Sans Myanmar ships inside
+the binary alongside it. The two cover different characters, so a shop running
+in English never downloads the Myanmar font, and a Burmese page still sets its
+prices in Roboto.
+
+> The Burmese was written during development and is complete, but a native
+> speaker should review the accounting vocabulary before it goes in front of an
+> accountant — some of those terms are transliterations where a conventional
+> Burmese word may read better. Every string lives in one file,
+> [`internal/i18n/locales/my.json`](internal/i18n/locales/my.json), so a
+> correction is a text edit; a test refuses to let the file drift out of step
+> with English.
+
+Adding another language means adding one JSON file beside that one. Nothing
+else in the app needs to change.
 
 ---
 

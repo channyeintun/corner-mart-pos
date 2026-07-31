@@ -266,6 +266,17 @@ await shot('settings', { fullPage: true });
 await goto('/staff');
 await shot('staff', { fullPage: true });
 
+// The same till in Burmese, to show the switch is not cosmetic.
+await send('Network.setCookie', {
+  name: 'pos_lang', value: 'my', domain: 'localhost', path: '/',
+});
+await goto('/register');
+await shot('burmese');
+await send('Network.setCookie', {
+  name: 'pos_lang', value: 'en', domain: 'localhost', path: '/',
+});
+await goto('/register');
+
 // The receipt renders on its own minimal page. Read the id off the sales list
 // rather than hardcoding one, so a reseed doesn't quietly break the shot.
 await goto('/sales?period=all');
