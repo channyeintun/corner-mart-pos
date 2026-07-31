@@ -183,11 +183,13 @@ func (s *Server) addProduct(w http.ResponseWriter, r *http.Request, product mode
 	confirmed := formBool(r, "confirmed")
 
 	if product.IsOpenPrice && override == nil {
+		// Headers first: renderFragment commits the response.
+		w.Header().Set("HX-Retarget", "#modal-host")
+		w.Header().Set("HX-Reswap", "innerHTML")
 		s.renderFragment(w, r, "register", "price_prompt", map[string]any{
 			"Product": product,
 			"Qty":     qty,
 		})
-		w.Header().Set("HX-Retarget", "#modal-host")
 		return
 	}
 	if product.IsAgeRestricted && !confirmed {

@@ -1,44 +1,6 @@
 {{define "content"}}
 <div id="page">
   <div class="page" data-page-title="Reports">
-    <div class="page__head">
-      <div>
-        <h2>Reports</h2>
-        <p>{{.RangeLabel}}</p>
-      </div>
-      <span class="spacer"></span>
-      <a class="btn" href="/reports/export?report={{.Report}}&period={{.Period}}"
-         download>{{template "icon" "download"}} Export CSV</a>
-    </div>
-
-    <div class="card">
-      <div class="card__body">
-        <div class="toolbar">
-          <div class="reportnav">
-            {{range $r := list "overview" "products" "categories" "cashiers" "payments" "tax" "inventory" "waste" "shifts"}}
-              <button type="button" class="chip" data-active="{{eq $.Report $r}}"
-                      hx-get="/reports/data?report={{$r}}&period={{$.Period}}"
-                      hx-target="#report-body" hx-select="#report-body" hx-swap="outerHTML show:none"
-                      hx-push-url="/reports?report={{$r}}&period={{$.Period}}">
-                {{title $r}}
-              </button>
-            {{end}}
-          </div>
-          <span class="spacer"></span>
-          <div class="chiprow">
-            {{range $p := list "today" "yesterday" "7d" "30d" "month" "all"}}
-              <button type="button" class="chip" data-active="{{eq $.Period $p}}"
-                      hx-get="/reports/data?report={{$.Report}}&period={{$p}}"
-                      hx-target="#report-body" hx-select="#report-body" hx-swap="outerHTML show:none"
-                      hx-push-url="/reports?report={{$.Report}}&period={{$p}}">
-                {{if eq $p "today"}}Today{{else if eq $p "yesterday"}}Yesterday{{else if eq $p "7d"}}7 days{{else if eq $p "30d"}}30 days{{else if eq $p "month"}}Month{{else}}All{{end}}
-              </button>
-            {{end}}
-          </div>
-        </div>
-      </div>
-    </div>
-
     {{template "report_body" .}}
   </div>
 </div>
@@ -46,6 +8,45 @@
 
 {{define "report_body"}}
 <div id="report-body" class="col" style="gap: var(--sp-5)">
+
+  <div class="page__head">
+    <div>
+      <h2>Reports</h2>
+      <p>{{.RangeLabel}}</p>
+    </div>
+    <span class="spacer"></span>
+    <a class="btn" href="/reports/export?report={{.Report}}&period={{.Period}}" download>
+      {{template "icon" "download"}} Export CSV
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="card__body">
+      <div class="toolbar">
+        <div class="reportnav">
+          {{range $r := list "overview" "products" "categories" "cashiers" "payments" "tax" "inventory" "waste" "shifts"}}
+            <button type="button" class="chip" data-active="{{eq $.Report $r}}"
+                    hx-get="/reports/data?report={{$r}}&period={{$.Period}}"
+                    hx-target="#report-body" hx-select="#report-body" hx-swap="outerHTML show:none"
+                    hx-push-url="/reports?report={{$r}}&period={{$.Period}}">
+              {{title $r}}
+            </button>
+          {{end}}
+        </div>
+        <span class="spacer"></span>
+        <div class="chiprow">
+          {{range $p := list "today" "yesterday" "7d" "30d" "month" "all"}}
+            <button type="button" class="chip" data-active="{{eq $.Period $p}}"
+                    hx-get="/reports/data?report={{$.Report}}&period={{$p}}"
+                    hx-target="#report-body" hx-select="#report-body" hx-swap="outerHTML show:none"
+                    hx-push-url="/reports?report={{$.Report}}&period={{$p}}">
+              {{if eq $p "today"}}Today{{else if eq $p "yesterday"}}Yesterday{{else if eq $p "7d"}}7 days{{else if eq $p "30d"}}30 days{{else if eq $p "month"}}Month{{else}}All{{end}}
+            </button>
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div class="grid grid--stats">
     <div class="stat" data-tone="money">

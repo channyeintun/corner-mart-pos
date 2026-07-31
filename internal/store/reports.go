@@ -127,7 +127,46 @@ func (s *Store) SalesSeries(ctx context.Context, from, to time.Time, bucket stri
 		}
 		out = append(out, p)
 	}
-	return out, wrap("iterate series", rows.Err())
+	if err := rows.Err(); err != nil {
+		return nil, wrap("iterate series", err)
+	}
+	return fillSeries(out, from, to, bucket), nil
+}
+
+// fillSeries inserts empty buckets for the periods with no sales, so a chart
+// shows the shape of a whole day or month rather than only the busy slots.
+func fillSeries(points []SeriesPoint, from, to time.Time, bucket string) []SeriesPoint {
+	byTime := make(map[time.Time]SeriesPoint, len(points))
+	for _, p := range points {
+		byTime[p.Time] = p
+	}
+
+	step := func(t time.Time) time.Time { return t.AddDate(0, 0, 1) }
+	label := func(t time.Time) string { return t.Format("2 Jan") }
+	start := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, from.Location())
+	if bucket == "hour" {
+		step = func(t time.Time) time.Time { return t.Add(time.Hour) }
+		label = func(t time.Time) string { return t.Format("3PM") }
+		start = from.Truncate(time.Hour)
+	}
+
+	// A long window would produce an unreadable number of bars; leave it alone.
+	const maxBuckets = 96
+	var out []SeriesPoint
+	for t := start; t.Before(to); t = step(t) {
+		if len(out) >= maxBuckets {
+			return points
+		}
+		if p, ok := byTime[t]; ok {
+			out = append(out, p)
+			continue
+		}
+		out = append(out, SeriesPoint{Label: label(t), Time: t})
+	}
+	if len(out) == 0 {
+		return points
+	}
+	return out
 }
 
 // GroupRow is one row of a "sales by X" breakdown.
@@ -237,16 +276,19 @@ func (s *Store) SalesByCashier(ctx context.Context, from, to time.Time) ([]Group
 	return scanGroupRows(rows)
 }
 
-// SalesByPaymentMethod breaks tenders down by type.
+// SalesByPaymentMethod breaks tenders down by type. Change handed back comes
+// off the cash line, so the columns add up to what was actually taken.
 func (s *Store) SalesByPaymentMethod(ctx context.Context, from, to time.Time) ([]GroupRow, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT 0, COALESCE(pm.name, p.method), 0, SUM(p.amount_cents), 0, COUNT(*)
+		SELECT 0, COALESCE(pm.name, p.method), 0,
+		       SUM(p.amount_cents - CASE WHEN COALESCE(pm.is_cash, 0) = 1 THEN s.change_cents ELSE 0 END),
+		       0, COUNT(*)
 		FROM payments p
 		JOIN sales s ON s.id = p.sale_id
 		LEFT JOIN payment_methods pm ON pm.code = p.method
 		WHERE s.created_at >= ? AND s.created_at < ? AND s.status IN `+soldStatuses+`
 		GROUP BY p.method
-		ORDER BY SUM(p.amount_cents) DESC`,
+		ORDER BY 4 DESC`,
 		formatTime(from), formatTime(to))
 	if err != nil {
 		return nil, wrap("sales by payment method", err)

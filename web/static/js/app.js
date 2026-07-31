@@ -203,10 +203,14 @@
     }
   }
 
+  // Dismissing takes the dialog out of the DOM immediately. Leaving a closed
+  // dialog behind would let the settle handler below re-open it, since the
+  // server's close event arrives before the swap it accompanies.
   function closeDialogs() {
-    $$('dialog.modal[open]').forEach((dlg) => dlg.close());
+    $$('dialog.modal').forEach((dlg) => { dlg.close(); dlg.remove(); });
     const host = $('#modal-host');
-    if (host) setTimeout(() => { if (!$('dialog.modal[open]')) host.innerHTML = ''; }, 200);
+    if (host) host.innerHTML = '';
+    refocusScanner();
   }
   window.posCloseModal = closeDialogs;
 
