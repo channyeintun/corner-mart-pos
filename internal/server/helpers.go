@@ -62,6 +62,7 @@ func (s *Server) view(r *http.Request, data map[string]any) map[string]any {
 	data["URLQuery"] = r.URL.Query()
 	data["BaseQuery"] = baseQuery(r)
 	data["AssetV"] = s.assetVer
+	data["HasAssistant"] = s.assistantReady(r)
 	if _, ok := data["Nav"]; !ok {
 		data["Nav"] = navKey(r.URL.Path)
 	}

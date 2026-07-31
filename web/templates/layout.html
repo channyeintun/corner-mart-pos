@@ -142,6 +142,9 @@
     <div class="rail__group">{{t "layout.insight"}}</div>
     {{template "navlink" dict "Href" "/reports" "Icon" "chart" "Label" (t "common.reports") "Key" "reports" "Nav" $nav}}
     {{template "navlink" dict "Href" "/accounting" "Icon" "book" "Label" (t "common.accounting") "Key" "accounting" "Nav" $nav}}
+    {{if .HasAssistant}}
+      {{template "navlink" dict "Href" "/assistant" "Icon" "chart" "Label" (t "assistant.assistant") "Key" "assistant" "Nav" $nav}}
+    {{end}}
     {{template "navlink" dict "Href" "/settings" "Icon" "settings" "Label" (t "common.settings") "Key" "settings" "Nav" $nav}}
   {{end}}
 </nav>

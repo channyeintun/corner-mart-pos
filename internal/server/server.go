@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/channyeintun/pos/internal/assistant"
 	"github.com/channyeintun/pos/internal/config"
 	"github.com/channyeintun/pos/internal/render"
 	"github.com/channyeintun/pos/internal/store"
@@ -27,6 +28,11 @@ type Server struct {
 	assets   fs.FS
 	assetVer string
 	mux      *http.ServeMux
+
+	// assistant is nil unless the shop pointed the till at a local model. Every
+	// use is guarded, so a shop without one runs exactly as it did before.
+	assistant      assistant.Engine
+	assistantTools *assistant.Toolset
 }
 
 // New builds a server and registers every route.
@@ -39,6 +45,13 @@ func New(cfg config.Config, st *store.Store, r *render.Renderer, assets fs.FS, l
 		assets:   assets,
 		assetVer: fingerprint(assets),
 		mux:      http.NewServeMux(),
+	}
+	if engine := buildAssistant(cfg, log); engine != nil {
+		s.assistant = engine
+		// The store is passed as a read-only interface. That narrowing is the
+		// control: the model is handed no way to write, so no prompt can talk
+		// it into moving money.
+		s.assistantTools = assistant.ShopTools(st, time.Now)
 	}
 	s.routes()
 	return s
@@ -216,6 +229,13 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /settings/payment/{id}/delete", s.manager(s.postDeletePaymentMethod))
 	s.mux.HandleFunc("POST /settings/seed", s.admin(s.postSeedDemo))
 	s.mux.HandleFunc("POST /language/{locale}", s.protect(s.postLanguage))
+
+	// --- assistant ---
+	// Manager and above: the tools report margins, takings and what is owed.
+	if s.assistant != nil {
+		s.mux.HandleFunc("GET /assistant", s.manager(s.getAssistant))
+		s.mux.HandleFunc("POST /assistant/ask", s.manager(s.postAssistantAsk))
+	}
 
 	s.mux.HandleFunc("GET /staff", s.admin(s.getStaff))
 	s.mux.HandleFunc("POST /staff", s.admin(s.postStaff))

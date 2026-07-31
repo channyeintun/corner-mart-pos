@@ -1,0 +1,88 @@
+{{define "content"}}
+<div class="page" id="page">
+  <div class="page__head">
+    <div>
+      <h2>{{t "assistant.assistant"}}</h2>
+      <p>{{t "assistant.subtitle"}}</p>
+    </div>
+    <span class="spacer"></span>
+    {{if .Model}}<span class="badge" data-tone="info" title="{{.Model}}">{{t "assistant.runs_on_this_machine"}}</span>{{end}}
+  </div>
+
+  <div class="card">
+    <div class="card__body">
+      {{template "assistant_thread" .}}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3>{{t "assistant.what_it_can_see"}}</h3></div>
+    <div class="card__body">
+      <p class="small muted">{{t "assistant.read_only_note"}}</p>
+      <div class="chiprow mt-3">
+        {{range .Tools}}<span class="chip" title="{{.Description}}">{{.Name}}</span>{{end}}
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* The thread and the composer are one fragment, swapped together, so the
+     conversation the browser posts back is always exactly what is on screen. */}}
+{{define "assistant_thread"}}
+<div id="assistant-thread" class="assistant">
+  {{if .Exchange}}
+    <div class="ask ask--user"><div class="ask__bubble">{{.Exchange.Question}}</div></div>
+    {{if .Exchange.Error}}
+      <div class="ask ask--error"><div class="ask__bubble">{{.Exchange.Error}}</div></div>
+    {{else}}
+      <div class="ask ask--model">
+        <div class="ask__bubble">{{.Exchange.Answer}}</div>
+        {{if .Exchange.Trace}}
+          {{/* The figures on screen are only trustworthy if the operator can
+               see which query produced them. */}}
+          <details class="ask__trace">
+            <summary>{{t "assistant.where_this_came_from"}}</summary>
+            {{range .Exchange.Trace}}
+              <div class="tracerow">
+                <code>{{.Tool}}{{if ne .Args "{}"}} {{.Args}}{{end}}</code>
+                <pre>{{.Result}}</pre>
+              </div>
+            {{end}}
+          </details>
+        {{end}}
+        {{if .Exchange.Stopped}}
+          <p class="tiny faint mt-2">{{t "assistant.stopped_early"}}</p>
+        {{end}}
+      </div>
+    {{end}}
+  {{else}}
+    <div class="empty">
+      <span class="empty__icon" aria-hidden="true">💬</span>
+      <strong>{{t "assistant.ask_about_the_shop"}}</strong>
+      <p>{{t "assistant.examples"}}</p>
+    </div>
+  {{end}}
+
+  <form class="assistant__composer mt-4"
+        hx-post="/assistant/ask"
+        hx-target="#assistant-thread"
+        hx-select="#assistant-thread"
+        hx-swap="outerHTML show:none"
+        hx-disabled-elt="find button, find input"
+        hx-indicator="#assistant-busy">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    {{range .History}}
+      <input type="hidden" name="history_role" value="{{.Role}}">
+      <input type="hidden" name="history_text" value="{{.Text}}">
+    {{end}}
+    <div class="searchbox grow">
+      {{template "icon" "search"}}
+      <input class="input" name="question" autocomplete="off" autofocus data-autofocus
+             placeholder="{{t "assistant.placeholder"}}" maxlength="2000">
+    </div>
+    <button class="btn btn--primary" type="submit">{{t "assistant.ask"}}</button>
+    <span id="assistant-busy" class="htmx-indicator small muted">{{t "assistant.thinking"}}</span>
+  </form>
+</div>
+{{end}}

@@ -28,7 +28,7 @@ Every screenshot below is of the running application with that seed data.
 
 - [At the till](#at-the-till) · [Cash and shifts](#cash-and-shifts) · [Stock](#stock)
 - [Buying](#buying) · [Sales history](#sales-history) · [Insight](#insight)
-- [Accounting](#accounting) · [Setup](#setup) · [Languages](#languages)
+- [Accounting](#accounting) · [Setup](#setup) · [Assistant](#assistant) · [Languages](#languages)
 - [How it is built](#how-it-is-built) · [Configuration](#configuration) · [Tests](#tests)
 
 ---
@@ -364,6 +364,78 @@ disabled.
 
 ---
 
+## Assistant
+
+Ask the shop about itself — what sold, what needs reordering, what is owed —
+with a small model running **on the shop's own machine**. Nothing about a till's
+takings, its margins, or its customers leaves the premises, and a shop with a
+flaky line keeps the feature when the connection drops.
+
+It is off unless you turn it on. A shop that never configures a model never
+sees the feature, and no code path in a sale ever waits on one.
+
+### Two ways to run it
+
+The model is a multi-gigabyte `.litertlm` file on disk either way, so a local
+model always means a second artefact. The choice is only whether you also take
+on cgo.
+
+**A separate server (default).** LiteRT-LM's CLI has an OpenAI-compatible
+server mode:
+
+```bash
+uvx litert-lm serve --model gemma-4-E2B-it   # prints a base URL
+POS_ASSISTANT_URL=http://127.0.0.1:8081/v1 go run ./cmd/pos
+```
+
+The POS stays pure Go, still cross-compiles, still ships as one static binary.
+The server does the tool-call formatting. Ollama, llama.cpp and LM Studio speak
+the same protocol, so a shop already running one can point at that instead.
+
+**Embedded in the binary.** LiteRT-LM is a library, and its C API can be linked
+straight in:
+
+```bash
+go build -tags litertlm ./cmd/pos
+POS_ASSISTANT_MODEL_PATH=/srv/gemma-4-E2B-it.litertlm ./pos
+```
+
+Nothing else to start. What it costs: cgo, so cross-compilation stops working
+and every target needs a C++ toolchain — the pure-Go SQLite driver was chosen
+to avoid exactly that. LiteRT-LM has no public shared-library target yet
+([#2154](https://github.com/google-ai-edge/LiteRT-LM/issues/2154)), so the C API
+comes from building the repo with Bazel. And because the C surface generates
+text and nothing else, tool calling moves into the prompt rather than being
+handled for you.
+
+Both backends implement the same `Engine` interface and run the same agent loop
+against the same tools, so the feature behaves identically either way.
+
+### What it can and cannot do
+
+The assistant is handed a **read-only** view of the shop. Not by policy — by
+type. The interface it receives has no `Checkout`, no `AdjustStock`, no `Post`;
+a model cannot call what it was never given, so "could it move money?" is
+answered by a Go interface rather than by a prompt asking it nicely.
+
+That is deliberate. An agent that can act on a ledger turns every product name,
+every customer note, and every supplier reference into a place to hide an
+instruction. The assistant reports and suggests; a person does the doing,
+through the same screens and the same audit trail as always.
+
+Every answer carries its working. Expand **where these figures came from** and
+you see each tool that ran, its arguments, and exactly what the database
+returned — which is the difference between a figure you can act on and a number
+that merely looks plausible. The system prompt forbids stating any figure that
+did not come from a tool result, and the trace is how you check it kept to that.
+
+The tools cover trading (`sales_summary`, `top_products`, `sales_by_category`),
+stock (`stock_overview`, `low_stock`, `find_product`, `dead_stock`), money out
+(`money_owed`, `expenses_total`) and `books_health`. The loop is capped at six
+rounds and two minutes; hitting either is reported rather than hidden.
+
+---
+
 ## Languages
 
 ![The till in Burmese](docs/screenshots/burmese.png)
@@ -423,6 +495,7 @@ else in the app needs to change.
 | Design | Material Design 3, one hand-written stylesheet, no build step |
 | Languages | English and Burmese (မြန်မာ), switchable per till |
 | Dependencies | Two: the SQLite driver and `x/crypto` for bcrypt |
+| Assistant | Optional, local — see [Assistant](#assistant) |
 
 Templates and assets are embedded, so `go build ./cmd/pos` produces a single
 file you can copy to the counter machine.
@@ -612,6 +685,12 @@ pages render in full, and the app degrades to a plain server-rendered site.
 ## Configuration
 
 All optional; the defaults suit a single shop on a counter machine.
+
+Assistant variables are all empty by default, which is what keeps the feature
+off: `POS_ASSISTANT_URL` for the server backend, or `POS_ASSISTANT_MODEL_PATH`
+with a `-tags litertlm` build for the embedded one. `POS_ASSISTANT_MODEL`
+(default `gemma-4-E2B-it`), `POS_ASSISTANT_KEY` and `POS_ASSISTANT_BACKEND`
+(`cpu` or `gpu`) fill in the rest.
 
 | Variable | Default | Meaning |
 |---|---|---|

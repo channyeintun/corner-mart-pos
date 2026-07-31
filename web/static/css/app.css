@@ -2080,3 +2080,60 @@
   }
   .tiles:has(.tile__photo) .tile { min-height: 8.5rem; }
 }
+
+/* ---- the assistant ---- */
+@layer screens {
+  .assistant { display: flex; flex-direction: column; gap: var(--sp-3); }
+  .ask { display: flex; }
+  .ask--user { justify-content: flex-end; }
+  .ask--model, .ask--error { flex-direction: column; align-items: flex-start; }
+  .ask__bubble {
+    max-width: min(46rem, 100%);
+    padding: var(--sp-3) var(--sp-4);
+    border-radius: var(--shape-l);
+    font: var(--body-l);
+    letter-spacing: var(--ls-body-m);
+    white-space: pre-wrap;
+  }
+  .ask--user .ask__bubble {
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    border-bottom-right-radius: var(--shape-xs);
+  }
+  .ask--model .ask__bubble {
+    background: var(--surface-container-high);
+    color: var(--on-surface);
+    border-bottom-left-radius: var(--shape-xs);
+  }
+  .ask--error .ask__bubble { background: var(--error-container); color: var(--on-error-container); }
+
+  /* The provenance panel. Collapsed by default so it does not shout, but one
+     click away, because a figure nobody can check is a figure nobody should
+     act on. */
+  .ask__trace { margin-top: var(--sp-2); max-width: min(46rem, 100%); }
+  .ask__trace summary {
+    cursor: pointer;
+    font: var(--label-m);
+    letter-spacing: var(--ls-label-m);
+    color: var(--on-surface-variant);
+    padding: var(--sp-1) 0;
+  }
+  .tracerow { padding: var(--sp-2) 0; border-top: 1px solid var(--outline-variant); }
+  .tracerow code {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--primary);
+    word-break: break-all;
+  }
+  .tracerow pre {
+    margin: var(--sp-1) 0 0;
+    font: var(--body-s);
+    letter-spacing: var(--ls-body-s);
+    color: var(--on-surface-variant);
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+
+  .assistant__composer { display: flex; align-items: center; gap: var(--sp-3); }
+  .assistant__composer .searchbox { flex: 1; min-width: 0; }
+}
