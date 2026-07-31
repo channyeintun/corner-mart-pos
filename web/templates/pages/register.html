@@ -75,7 +75,11 @@
                 hx-select="#cart-lines"
                 hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
                 hx-swap="outerHTML show:none">
-          <span class="tile__emoji">{{.Tile}}</span>
+          {{if .HasImage}}
+            <img class="tile__photo" src="{{.ImageURL "thumb"}}" alt="" loading="lazy" decoding="async">
+          {{else}}
+            <span class="tile__emoji">{{.Tile}}</span>
+          {{end}}
           <span class="tile__name">{{.Name}}</span>
           <span class="tile__price">{{$.Settings.Currency}}{{money .Price}}</span>
           {{if .IsAgeRestricted}}<span class="tile__flag">{{if .MinAge}}{{.MinAge}}+{{else}}{{t "register.id"}}{{end}}</span>{{end}}

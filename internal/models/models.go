@@ -2,6 +2,7 @@
 package models
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -139,9 +140,12 @@ type Product struct {
 	MinAge          int
 	IsFavorite      bool
 	Emoji           string
-	IsActive        bool
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// ImageHash is empty when the product has no photograph. It doubles as the
+	// cache buster in the image URL, so replacing a photo changes the URL.
+	ImageHash string
+	IsActive  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // Margin returns the unit gross margin.
@@ -178,6 +182,22 @@ func (p Product) StockState() string {
 	default:
 		return "ok"
 	}
+}
+
+// HasImage reports whether a photograph has been uploaded for this product.
+func (p Product) HasImage() bool { return p.ImageHash != "" }
+
+// ImageURL is the address of a stored rendition. The hash is in the query
+// string, so replacing a photograph changes the URL and the browser fetches the
+// new one instead of serving the old one out of cache.
+func (p Product) ImageURL(size string) string {
+	if p.ImageHash == "" {
+		return ""
+	}
+	if size != "full" {
+		size = "thumb"
+	}
+	return fmt.Sprintf("/products/%d/image?size=%s&v=%s", p.ID, size, p.ImageHash)
 }
 
 // Tile returns the emoji shown on the register grid, falling back to initials.

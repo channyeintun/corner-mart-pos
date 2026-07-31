@@ -397,3 +397,37 @@
   });
 
 })();
+
+// Show the chosen photograph straight away. Waiting for a round trip to find out
+// you picked the wrong file is a poor way to learn it.
+//
+// The preview is a blob: URL, which is why img-src allows blob:. If it fails to
+// decode — an iPhone HEIC is the common case, since the file picker's accept
+// list is a hint rather than a rule — put the placeholder back and say so,
+// rather than leaving a broken-image icon in the box with no explanation.
+document.addEventListener('change', (event) => {
+  const input = event.target.closest('[data-photo-input]');
+  if (!input || !input.files || !input.files[0]) return;
+  const field = input.closest('.photofield');
+  const preview = field && field.querySelector('[data-photo-preview]');
+  if (!preview) return;
+
+  const previous = [...preview.childNodes];
+  const url = URL.createObjectURL(input.files[0]);
+  const img = new Image();
+  img.alt = '';
+  img.addEventListener('load', () => URL.revokeObjectURL(url));
+  img.addEventListener('error', () => {
+    URL.revokeObjectURL(url);
+    preview.replaceChildren(...previous);
+    input.value = '';
+    window.posToast?.('error', field.dataset.badFormat || 'That file is not an image we can use');
+  });
+  img.src = url;
+  preview.replaceChildren(img);
+
+  // Choosing a new picture and also ticking "remove" is contradictory; the
+  // choice the operator just made wins.
+  const remove = field.querySelector('input[name="remove_image"]');
+  if (remove) remove.checked = false;
+});

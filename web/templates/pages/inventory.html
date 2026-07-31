@@ -92,7 +92,11 @@
             {{range .Products}}
               <tr>
                 <td>
-                  <a href="/products/{{.ID}}" preload style="font-weight: 560">{{.Emoji}} {{.Name}}</a>
+                  <a href="/products/{{.ID}}" preload class="rowphoto" style="font-weight: 560">
+                    {{if .HasImage}}<img class="rowphoto__img" src="{{.ImageURL "thumb"}}" alt="" loading="lazy" decoding="async">
+                    {{else}}<span class="rowphoto__emoji">{{.Emoji}}</span>{{end}}
+                    <span>{{.Name}}</span>
+                  </a>
                   <div class="tiny faint">{{.SKU}}{{if .SupplierName}} · {{.SupplierName}}{{end}}</div>
                 </td>
                 <td>{{if .CategoryName}}<span class="badge" style="background: {{.CategoryColor}}1f; color: {{.CategoryColor}}">{{.CategoryName}}</span>{{end}}</td>

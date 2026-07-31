@@ -3,12 +3,15 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
+	"github.com/channyeintun/pos/internal/photo"
 )
 
 // --- categories -------------------------------------------------------------
@@ -240,11 +243,16 @@ const productSelect = `
 	       COALESCE(p.tax_rate_id, 0), COALESCE(t.rate_bp, 0), COALESCE(t.name, ''),
 	       p.unit, p.cost_cents, p.price_cents, p.stock_qty, p.reorder_level, p.reorder_qty,
 	       p.track_stock, p.is_open_price, p.is_age_restricted, p.min_age, p.is_favorite,
-	       p.emoji, p.is_active, p.created_at, p.updated_at
+	       p.emoji, p.is_active, p.created_at, p.updated_at,
+	       COALESCE(img.hash, '')
 	FROM products p
 	LEFT JOIN categories c ON c.id = p.category_id
 	LEFT JOIN suppliers s ON s.id = p.supplier_id
-	LEFT JOIN tax_rates t ON t.id = p.tax_rate_id`
+	LEFT JOIN tax_rates t ON t.id = p.tax_rate_id
+	-- Only the hash, never the bytes: this join rides along on every product
+	-- query, and dragging image data through the register grid would be a
+	-- pointless megabyte on every scan.
+	LEFT JOIN product_images img ON img.product_id = p.id`
 
 func scanProduct(sc interface{ Scan(...any) error }) (models.Product, error) {
 	var (
@@ -259,7 +267,7 @@ func scanProduct(sc interface{ Scan(...any) error }) (models.Product, error) {
 		&p.TaxRateID, &p.TaxRateBP, &p.TaxRateName,
 		&p.Unit, &cost, &price, &p.StockQty, &p.ReorderLevel, &p.ReorderQty,
 		&track, &openPrice, &ageRestricted, &p.MinAge, &favorite,
-		&p.Emoji, &active, &createdAt, &updatedAt)
+		&p.Emoji, &active, &createdAt, &updatedAt, &p.ImageHash)
 	if err != nil {
 		return models.Product{}, err
 	}
@@ -576,4 +584,78 @@ func (s *Store) NextSKU(ctx context.Context) string {
 		next = 1001
 	}
 	return "SKU-" + strconv.FormatInt(next, 10)
+}
+
+// --- product images ----------------------------------------------------------
+
+// ProductImage is one stored rendition, ready to write to a response.
+type ProductImage struct {
+	Bytes     []byte
+	Hash      string
+	UpdatedAt time.Time
+}
+
+// SetProductImage replaces a product's photograph.
+//
+// It takes already-processed renditions rather than an upload: turning bytes
+// into an image is the photo package's job, and keeping that out of here means
+// the store never holds anything a client sent.
+func (s *Store) SetProductImage(ctx context.Context, productID int64, r photo.Rendition) error {
+	if productID == 0 {
+		return fmt.Errorf("set product image: no product")
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO product_images
+		    (product_id, thumb, large, width, height, byte_size, hash, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (product_id) DO UPDATE SET
+		    thumb = excluded.thumb, large = excluded.large,
+		    width = excluded.width, height = excluded.height,
+		    byte_size = excluded.byte_size, hash = excluded.hash,
+		    updated_at = excluded.updated_at`,
+		productID, r.Thumb, r.Full, r.Width, r.Height, r.Bytes(), r.Hash, nowString())
+	return wrap("set product image", err)
+}
+
+// ProductImage returns one rendition. Pass thumb=true for the small one.
+func (s *Store) ProductImage(ctx context.Context, productID int64, thumb bool) (ProductImage, error) {
+	column := "large"
+	if thumb {
+		column = "thumb"
+	}
+	var (
+		img       ProductImage
+		updatedAt string
+	)
+	// The column name is chosen from a two-value switch above, never from input.
+	err := s.db.QueryRowContext(ctx,
+		`SELECT `+column+`, hash, updated_at FROM product_images WHERE product_id = ?`,
+		productID).Scan(&img.Bytes, &img.Hash, &updatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ProductImage{}, ErrNotFound
+	}
+	if err != nil {
+		return ProductImage{}, wrap("load product image", err)
+	}
+	img.UpdatedAt, _ = time.Parse(time.RFC3339, updatedAt)
+	return img, nil
+}
+
+// DeleteProductImage removes a product's photograph.
+func (s *Store) DeleteProductImage(ctx context.Context, productID int64) error {
+	_, err := s.db.ExecContext(ctx,
+		`DELETE FROM product_images WHERE product_id = ?`, productID)
+	return wrap("delete product image", err)
+}
+
+// ProductImageUsage reports how many photographs are stored and how much space
+// they take, for the settings page.
+func (s *Store) ProductImageUsage(ctx context.Context) (count int, bytes int64, err error) {
+	err = s.db.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(byte_size), 0) FROM product_images`).
+		Scan(&count, &bytes)
+	if err != nil {
+		return 0, 0, wrap("product image usage", err)
+	}
+	return count, bytes, nil
 }

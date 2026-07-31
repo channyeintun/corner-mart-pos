@@ -2011,3 +2011,72 @@
     color: var(--on-secondary-container);
   }
 }
+
+/* ---- product photographs ---- */
+@layer components {
+  /* The picker in the product form. */
+  .photofield__row { display: flex; align-items: flex-start; gap: var(--sp-4); }
+  .photofield__preview {
+    display: grid;
+    place-items: center;
+    width: 6rem;
+    height: 6rem;
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--shape-m);
+    background: var(--surface-container-highest);
+  }
+  .photofield__preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photofield__placeholder { font-size: 2rem; opacity: 0.65; }
+  .photofield__controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-2);
+    min-width: 0;
+  }
+  /* The file input is a label-wrapped button, so it needs the pointer a button
+     would have; the input itself is visually hidden but still focusable. */
+  .photofield__controls .btn { cursor: pointer; }
+  .photofield__controls .field__hint { padding-left: 0; }
+
+  /* A thumbnail beside a name, in a table row or a heading. */
+  .rowphoto { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .rowphoto__img {
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    object-fit: cover;
+    border-radius: var(--shape-xs);
+    background: var(--surface-container-highest);
+  }
+  .rowphoto__img--lg { width: 3rem; height: 3rem; border-radius: var(--shape-s); }
+  .rowphoto__emoji { flex: none; }
+}
+
+@layer screens {
+  /* On a till tile the picture is the thing being recognised, so it takes the
+     space the emoji had and then some. object-fit keeps a tall bottle and a
+     wide packet both filling the frame without distorting either. */
+  .tile__photo {
+    width: 100%;
+    height: 3.25rem;
+    object-fit: contain;
+    display: block;
+    margin-bottom: var(--sp-1);
+  }
+  .tile:has(.tile__photo) { min-height: 8.5rem; }
+
+  /* Once any tile in the grid carries a photo, the emoji ones give their icon
+     the same slot, so every name in a row starts on the same line. A grid with
+     no photos in it stays compact — the shop that never uploads one pays
+     nothing for the feature. */
+  .tiles:has(.tile__photo) .tile__emoji {
+    display: grid;
+    place-items: center;
+    height: 3.25rem;
+    margin-bottom: var(--sp-1);
+  }
+  .tiles:has(.tile__photo) .tile { min-height: 8.5rem; }
+}

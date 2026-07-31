@@ -5,7 +5,11 @@
       <div>
         <div class="row row--tight">
           <a href="/products" class="btn btn--ghost btn--icon btn--sm" preload>{{template "icon" "arrow-left"}}</a>
-          <h2>{{.Product.Emoji}} {{.Product.Name}}</h2>
+          <h2 class="rowphoto">
+            {{if .Product.HasImage}}<img class="rowphoto__img rowphoto__img--lg" src="{{.Product.ImageURL "full"}}" alt="{{.Product.Name}}">
+            {{else}}<span>{{.Product.Emoji}}</span>{{end}}
+            <span>{{.Product.Name}}</span>
+          </h2>
           {{if not .Product.IsActive}}<span class="badge">{{t "common.archived"}}</span>{{end}}
           {{if .Product.IsAgeRestricted}}<span class="badge" data-tone="low">{{.Product.MinAge}}{{t "product_detail.id_check"}}</span>{{end}}
         </div>

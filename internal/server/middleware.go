@@ -188,8 +188,13 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "same-origin")
+		// blob: is here for one reason: the product form previews a chosen
+		// photograph before uploading it, and URL.createObjectURL hands back a
+		// blob: URL. It widens img-src only — a blob can still never be a
+		// script, a stylesheet, or a frame — and the blobs in question are
+		// minted by this page's own script from a file the operator just picked.
 		h.Set("Content-Security-Policy",
-			"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "+
+			"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "+
 				"script-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; "+
 				"form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		next.ServeHTTP(w, r)

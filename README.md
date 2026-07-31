@@ -404,6 +404,34 @@ not a form. And Roboto, MD3's type family, ships inside the binary as a single
 37 KB variable font rather than being fetched from a CDN, because the till is
 meant to keep working with the network unplugged.
 
+### Product photos
+
+A product can carry a photograph, shown on the register grid, the catalogue
+list, and the product page, with the emoji tile as the fallback where there
+isn't one. Pick it in the product form; it previews before it uploads.
+
+Nothing a browser sends is ever stored or served back. An upload is decoded to
+pixels, scaled, and re-encoded, so what reaches the database is bytes this
+process wrote. That removes the whole class of problems that comes from serving
+attacker-supplied files — polyglots that are both a valid image and a valid
+script, EXIF blobs carrying payloads or the photographer's GPS coordinates, and
+anything that depends on a browser sniffing a type we did not intend. The
+declared content type and the filename are both ignored: the only thing that
+decides whether a file is an image is whether it decodes as one. Dimensions are
+checked from the header before the full decode, so a file that declares a
+gigapixel canvas in a few kilobytes is refused rather than allocated.
+
+Two renditions are stored — 256px for grids and rows, 900px for the product
+page — because the register shows thirty at once and sending the large one
+would put a megabyte on the wire for a screen that renders it at 144 points.
+Phones record how the handset was held rather than rotating the pixels, so the
+EXIF orientation tag is honoured; without that, portrait photos arrive sideways.
+
+The bytes live in SQLite, in a table of their own. In their own table because
+every product query would otherwise drag image data through the register grid;
+in SQLite rather than a directory beside it because the shop's backup story is
+"copy the one file", and a second place to look is a second thing to lose.
+
 ### Languages
 
 The interface ships in English and Burmese. A till picks its language from the

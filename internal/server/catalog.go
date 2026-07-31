@@ -1,10 +1,14 @@
 package server
 
 import (
+	"bytes"
+	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
+	"github.com/channyeintun/pos/internal/photo"
 	"github.com/channyeintun/pos/internal/store"
 )
 
@@ -157,8 +161,14 @@ func (s *Server) getProductForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) postProduct(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		s.fail(w, r, err)
+	// The form carries an optional photograph, so the body is multipart. Cap it
+	// before anything reads it: an oversized upload should cost us a rejection,
+	// not the memory it would take to buffer.
+	r.Body = http.MaxBytesReader(w, r.Body, photo.MaxUpload+1<<20)
+	if err := parseProductForm(r); err != nil {
+		s.toast(w, "error", s.tr(r).T("toast.image_too_big", photo.MaxUpload>>20))
+		w.Header().Set("HX-Reswap", "none")
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	product := models.Product{
@@ -208,6 +218,12 @@ func (s *Server) postProduct(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, r, err)
 			return
 		}
+	}
+
+	// The photograph is handled after the save, because a new product has no id
+	// to attach one to until it exists.
+	if warning := s.applyProductImage(r, id); warning != "" {
+		s.toast(w, "error", warning)
 	}
 
 	action := "updated"
@@ -476,4 +492,172 @@ func priceHint(cost money.Amount, marginPct float64) string {
 	}
 	price := money.Amount(float64(cost) / (1 - marginPct/100))
 	return price.Plain()
+}
+
+// --- product images ----------------------------------------------------------
+
+// postProductImage accepts a photograph for a product.
+//
+// Nothing the client sends is stored: the upload is decoded to pixels and
+// re-encoded by the photo package, so what reaches the database is bytes this
+// process wrote. The declared content type and the filename are both ignored —
+// the only thing that decides whether a file is an image is whether it decodes
+// as one.
+func (s *Server) postProductImage(w http.ResponseWriter, r *http.Request) {
+	id := pathID(r, "id")
+	product, err := s.store.Product(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+
+	// Cap the body before anything reads it, so an enormous upload cannot spend
+	// the server's memory on its way to being rejected.
+	r.Body = http.MaxBytesReader(w, r.Body, photo.MaxUpload+1024)
+	file, _, err := r.FormFile("image")
+	if err != nil {
+		s.toast(w, "error", s.tr(r).T("toast.image_missing"))
+		w.Header().Set("HX-Reswap", "none")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	defer file.Close()
+
+	rendition, err := photo.Process(file)
+	if err != nil {
+		s.log.Info("rejected product image", "product", id, "error", err)
+		switch {
+		case errors.Is(err, photo.ErrTooLarge):
+			s.toast(w, "error", s.tr(r).T("toast.image_dimensions"))
+		case errors.Is(err, photo.ErrUnsupported):
+			s.toast(w, "error", s.tr(r).T("toast.image_unsupported"))
+		default:
+			s.toast(w, "error", s.tr(r).T("toast.image_too_big",
+				photo.MaxUpload>>20))
+		}
+		w.Header().Set("HX-Reswap", "none")
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
+	if err := s.store.SetProductImage(r.Context(), id, rendition); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.store.Audit(r.Context(), currentUser(r).ID, "product image set", "product", id, product.Name)
+	s.toast(w, "success", s.tr(r).T("toast.image_saved", product.Name))
+	s.renderProductImageCard(w, r, id)
+}
+
+// postDeleteProductImage drops a product's photograph.
+func (s *Server) postDeleteProductImage(w http.ResponseWriter, r *http.Request) {
+	id := pathID(r, "id")
+	if err := s.store.DeleteProductImage(r.Context(), id); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.store.Audit(r.Context(), currentUser(r).ID, "product image removed", "product", id, "")
+	s.toast(w, "info", s.tr(r).T("toast.image_removed"))
+	s.renderProductImageCard(w, r, id)
+}
+
+func (s *Server) renderProductImageCard(w http.ResponseWriter, r *http.Request, id int64) {
+	product, err := s.store.Product(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.renderFragment(w, r, "products", "product_image_field",
+		s.view(r, map[string]any{"Product": product}))
+}
+
+// getProductImage serves a stored rendition.
+//
+// The bytes were encoded by this process, so the content type is a fact rather
+// than a guess. They are immutable for a given hash — a new photograph gets a
+// new hash and therefore a new URL — which is what makes the long cache safe.
+func (s *Server) getProductImage(w http.ResponseWriter, r *http.Request) {
+	thumb := queryString(r, "size") != "full"
+	img, err := s.store.ProductImage(r.Context(), pathID(r, "id"), thumb)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	etag := `"` + img.Hash + boolSuffix(thumb) + `"`
+	h := w.Header()
+	h.Set("Content-Type", "image/jpeg")
+	h.Set("ETag", etag)
+	if queryString(r, "v") != "" {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		h.Set("Cache-Control", "public, max-age=60")
+	}
+	if match := r.Header.Get("If-None-Match"); match == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	http.ServeContent(w, r, "", img.UpdatedAt, bytes.NewReader(img.Bytes))
+}
+
+func boolSuffix(thumb bool) string {
+	if thumb {
+		return "-t"
+	}
+	return "-f"
+}
+
+// parseProductForm reads the product dialog, which posts multipart because it
+// can carry a photograph. ParseMultipartForm handles the urlencoded case too,
+// so there is one path rather than a branch on the content type.
+func parseProductForm(r *http.Request) error {
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		// Files above this stay on disk in a temp file rather than in memory.
+		return r.ParseMultipartForm(4 << 20)
+	}
+	return r.ParseForm()
+}
+
+// applyProductImage handles the optional photograph on the product form. It
+// returns a message to show the operator when the picture could not be used —
+// the product itself is already saved by this point, and losing that because a
+// photo was the wrong format would be the wrong trade.
+func (s *Server) applyProductImage(r *http.Request, productID int64) string {
+	if formBool(r, "remove_image") {
+		if err := s.store.DeleteProductImage(r.Context(), productID); err != nil {
+			s.log.Error("remove product image", "product", productID, "error", err)
+			return s.tr(r).T("toast.image_failed")
+		}
+		return ""
+	}
+	if r.MultipartForm == nil {
+		return ""
+	}
+	files := r.MultipartForm.File["image"]
+	if len(files) == 0 || files[0].Size == 0 {
+		return ""
+	}
+	file, err := files[0].Open()
+	if err != nil {
+		return s.tr(r).T("toast.image_failed")
+	}
+	defer file.Close()
+
+	rendition, err := photo.Process(file)
+	if err != nil {
+		s.log.Info("rejected product image", "product", productID, "error", err)
+		switch {
+		case errors.Is(err, photo.ErrTooLarge):
+			return s.tr(r).T("toast.image_dimensions")
+		case errors.Is(err, photo.ErrUnsupported):
+			return s.tr(r).T("toast.image_unsupported")
+		default:
+			return s.tr(r).T("toast.image_too_big", photo.MaxUpload>>20)
+		}
+	}
+	if err := s.store.SetProductImage(r.Context(), productID, rendition); err != nil {
+		s.log.Error("store product image", "product", productID, "error", err)
+		return s.tr(r).T("toast.image_failed")
+	}
+	return ""
 }

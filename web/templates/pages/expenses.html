@@ -58,7 +58,7 @@
               <div class="field">
                 <label for="e-supplier">{{t "common.supplier"}}</label>
                 <select class="select" id="e-supplier" name="supplier_id">
-                  <option value="0">None</option>
+                  <option value="0">{{t "common.none"}}</option>
                   {{range .Suppliers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
                 </select>
               </div>

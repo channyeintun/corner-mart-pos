@@ -103,7 +103,11 @@
               <tr {{if not .IsActive}}style="opacity: .55"{{end}}>
                 <td>{{template "favorite_button" dict "Product" .}}</td>
                 <td>
-                  <a href="/products/{{.ID}}" preload style="font-weight: 560">{{.Name}}</a>
+                  <a href="/products/{{.ID}}" preload class="rowphoto" style="font-weight: 560">
+                    {{if .HasImage}}<img class="rowphoto__img" src="{{.ImageURL "thumb"}}" alt="" loading="lazy" decoding="async">
+                    {{else}}<span class="rowphoto__emoji">{{.Tile}}</span>{{end}}
+                    <span>{{.Name}}</span>
+                  </a>
                   <div class="tiny faint">
                     {{.SKU}}{{if .Barcode}} · {{.Barcode}}{{end}}
                     {{if .IsAgeRestricted}}<span class="badge" data-tone="low">{{.MinAge}}+</span>{{end}}
@@ -169,8 +173,9 @@
 {{end}}
 
 {{define "product_form"}}
-{{template "modal_open" dict "Title" (ternary .IsNew "New product" "Edit product") "Subtitle" .Product.SKU}}
-  <form hx-post="{{if .IsNew}}/products{{else}}/products/{{.Product.ID}}{{end}}"
+{{template "modal_open" dict "Title" (ternary .IsNew (t "products.new_product") (t "products.edit_product")) "Subtitle" .Product.SKU}}
+  <form hx-encoding="multipart/form-data"
+        hx-post="{{if .IsNew}}/products{{else}}/products/{{.Product.ID}}{{end}}"
         hx-include="#product-filters"
         hx-target="#product-results"
         hx-select="#product-results"
@@ -186,8 +191,10 @@
         <div class="field">
           <label for="p-emoji">{{t "products.tile_icon"}}</label>
           <input class="input" id="p-emoji" name="emoji" value="{{.Product.Emoji}}" maxlength="4" placeholder="🥤">
-          <span class="field__hint">{{t "products.shown_on_the_register_grid"}}</span>
+          <span class="field__hint">{{t "products.shown_when_there_is_no_photo"}}</span>
         </div>
+
+        {{template "product_image_field" .}}
 
         <div class="field">
           <label for="p-sku">{{t "products.sku"}}</label>
@@ -217,7 +224,7 @@
         <div class="field">
           <label for="p-supplier">{{t "common.supplier"}}</label>
           <select class="select" id="p-supplier" name="supplier_id">
-            <option value="0">None</option>
+            <option value="0">{{t "common.none"}}</option>
             {{range .Suppliers}}
               <option value="{{.ID}}" {{if eq $.Product.SupplierID .ID}}selected{{end}}>{{.Name}}</option>
             {{end}}
@@ -344,4 +351,38 @@
   update();
 })();
 </script>
+{{end}}
+
+{{/* The photograph picker. It lives in the product form rather than behind its
+     own dialog so a new product can be given a picture in the same submit, and
+     it previews locally before upload so nobody waits on a round trip to find
+     out they picked the wrong file. */}}
+{{define "product_image_field"}}
+<div class="field field--plain span-2 photofield" id="product-image-field"
+     data-bad-format="{{t "toast.image_unsupported"}}">
+  <label>{{t "products.photo"}}</label>
+  <div class="photofield__row">
+    <div class="photofield__preview" data-photo-preview>
+      {{if .Product.HasImage}}
+        <img src="{{.Product.ImageURL "thumb"}}" alt="{{.Product.Name}}" width="96" height="96">
+      {{else}}
+        <span class="photofield__placeholder" aria-hidden="true">{{.Product.Tile}}</span>
+      {{end}}
+    </div>
+    <div class="photofield__controls">
+      <label class="btn btn--sm">
+        {{template "icon" "tag"}} {{t "products.choose_photo"}}
+        <input type="file" name="image" accept="image/jpeg,image/png,image/gif"
+               data-photo-input class="sr-only">
+      </label>
+      {{if .Product.HasImage}}
+        <label class="check">
+          <input type="checkbox" name="remove_image" value="1">
+          {{t "products.remove_photo"}}
+        </label>
+      {{end}}
+      <span class="field__hint">{{t "products.photo_hint"}}</span>
+    </div>
+  </div>
+</div>
 {{end}}

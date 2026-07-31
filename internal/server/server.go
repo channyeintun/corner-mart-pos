@@ -146,6 +146,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /products/{id}/archive", s.manager(s.postArchiveProduct))
 	s.mux.HandleFunc("POST /products/{id}/favorite", s.protect(s.postToggleFavorite))
 	s.mux.HandleFunc("POST /products/{id}/barcodes", s.manager(s.postAddBarcode))
+	s.mux.HandleFunc("GET /products/{id}/image", s.protect(s.getProductImage))
+	s.mux.HandleFunc("POST /products/{id}/image", s.manager(s.postProductImage))
+	s.mux.HandleFunc("POST /products/{id}/image/delete", s.manager(s.postDeleteProductImage))
 	s.mux.HandleFunc("POST /barcodes/{id}/delete", s.manager(s.postDeleteBarcode))
 
 	s.mux.HandleFunc("GET /categories", s.manager(s.getCategories))
