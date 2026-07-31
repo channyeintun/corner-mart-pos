@@ -37,7 +37,19 @@
       <div class="ask ask--error"><div class="ask__bubble">{{.Exchange.Error}}</div></div>
     {{else}}
       <div class="ask ask--model">
-        <div class="ask__bubble">{{.Exchange.Answer}}</div>
+        <div class="ask__bubble">
+          {{$bullets := false}}
+          {{range .Exchange.Blocks}}
+            {{if eq .Kind "li"}}
+              {{if not $bullets}}{{$bullets = true}}<ul class="ask__list">{{end}}
+              <li>{{.Text}}</li>
+            {{else}}
+              {{if $bullets}}{{$bullets = false}}</ul>{{end}}
+              <p>{{.Text}}</p>
+            {{end}}
+          {{end}}
+          {{if $bullets}}</ul>{{end}}
+        </div>
         {{if .Exchange.Trace}}
           {{/* The figures on screen are only trustworthy if the operator can
                see which query produced them. */}}
@@ -50,6 +62,9 @@
               </div>
             {{end}}
           </details>
+        {{end}}
+        {{if .Exchange.WrongLanguage}}
+          <p class="tiny faint mt-2">{{t "assistant.wrong_language"}}</p>
         {{end}}
         {{if .Exchange.Stopped}}
           <p class="tiny faint mt-2">{{t "assistant.stopped_early"}}</p>

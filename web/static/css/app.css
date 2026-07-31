@@ -2137,3 +2137,12 @@
   .assistant__composer { display: flex; align-items: center; gap: var(--sp-3); }
   .assistant__composer .searchbox { flex: 1; min-width: 0; }
 }
+
+@layer screens {
+  /* The answer is rendered as real elements from typed blocks, never as HTML
+     from the model, so it can carry list formatting without carrying markup. */
+  .ask--model .ask__bubble { white-space: normal; }
+  .ask--model .ask__bubble > p + p { margin-top: var(--sp-2); }
+  .ask__list { margin: var(--sp-2) 0 0; padding-left: var(--sp-5); }
+  .ask__list li { margin-bottom: var(--sp-1); }
+}

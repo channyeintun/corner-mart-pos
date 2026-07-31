@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // fakeEngine replays a scripted set of replies. Every test in this package runs
@@ -279,5 +283,138 @@ func TestToolSpecsAreStablyOrdered(t *testing.T) {
 	}
 	if first[0].Name != "apple" {
 		t.Errorf("not sorted: %v", first)
+	}
+}
+
+// A slow model and a missing one need different advice, and both arrive from
+// http.Client looking similar. Getting this wrong sends a shopkeeper to check a
+// process that is running perfectly well.
+func TestTimeoutIsNotReportedAsUnavailable(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"hi"}}]}`))
+	}))
+	defer slow.Close()
+
+	e := NewHTTP(Config{BaseURL: slow.URL + "/v1", Model: "m", Timeout: 50 * time.Millisecond})
+	_, err := e.Complete(context.Background(), []Message{{Role: RoleUser, Text: "q"}}, nil)
+	if !errors.Is(err, ErrTimedOut) {
+		t.Errorf("slow server gave %v, want ErrTimedOut", err)
+	}
+	if errors.Is(err, ErrUnavailable) {
+		t.Error("a timeout must not also read as unavailable")
+	}
+}
+
+func TestConnectionRefusedIsUnavailable(t *testing.T) {
+	// A port nothing is listening on.
+	e := NewHTTP(Config{BaseURL: "http://127.0.0.1:1/v1", Model: "m", Timeout: 2 * time.Second})
+	_, err := e.Complete(context.Background(), []Message{{Role: RoleUser, Text: "q"}}, nil)
+	if !errors.Is(err, ErrUnavailable) {
+		t.Errorf("refused connection gave %v, want ErrUnavailable", err)
+	}
+	if errors.Is(err, ErrTimedOut) {
+		t.Error("a refused connection is not a timeout")
+	}
+}
+
+// The wire shape the LiteRT-LM server actually returns, captured from a real
+// run, so a change in how tool calls are parsed is caught here.
+func TestParsesRealServerToolCallShape(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"id":"chatcmpl_1","object":"chat.completion","model":"gemma4-e2b",
+		 "choices":[{"index":0,"message":{"role":"assistant","content":null,
+		 "tool_calls":[{"id":"call_20260731_0","type":"function","function":{
+		 "name":"sales_summary","arguments":"{\"period\": \"month\"}"}}]},
+		 "finish_reason":"tool_calls"}]}`))
+	}))
+	defer srv.Close()
+
+	e := NewHTTP(Config{BaseURL: srv.URL + "/v1", Model: "gemma4-e2b"})
+	got, err := e.Complete(context.Background(), []Message{{Role: RoleUser, Text: "q"}},
+		[]ToolSpec{{Name: "sales_summary"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Calls) != 1 {
+		t.Fatalf("calls = %+v", got.Calls)
+	}
+	if got.Calls[0].Name != "sales_summary" {
+		t.Errorf("name = %q", got.Calls[0].Name)
+	}
+	if string(got.Calls[0].Args) != `{"period": "month"}` {
+		t.Errorf("args = %q", got.Calls[0].Args)
+	}
+}
+
+// Local inference servers handle one request at a time, so while the model is
+// generating, a readiness probe times out. Treating that as "the model is gone"
+// made the Assistant link vanish from the menu exactly while somebody was
+// waiting for it to answer.
+func TestBusyModelStillCountsAsReady(t *testing.T) {
+	var busy atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if busy.Load() {
+			time.Sleep(3 * time.Second) // occupied generating; never answers in time
+			return
+		}
+		w.Write([]byte(`{"object":"list","data":[{"id":"m"}]}`))
+	}))
+	defer srv.Close()
+
+	e := NewHTTP(Config{BaseURL: srv.URL + "/v1", Model: "m", Timeout: 5 * time.Second})
+
+	// A first, healthy probe.
+	if err := e.Ready(context.Background()); err != nil {
+		t.Fatalf("healthy server reported %v", err)
+	}
+
+	// Now it is mid-generation, and the cache has expired.
+	busy.Store(true)
+	e.mu.Lock()
+	e.lastProbe = time.Time{}
+	e.mu.Unlock()
+
+	if err := e.Ready(context.Background()); err != nil {
+		t.Errorf("a busy model should still read as ready, got %v", err)
+	}
+}
+
+// A server that never answered must not be reported as present.
+func TestNeverReachedIsUnavailable(t *testing.T) {
+	e := NewHTTP(Config{BaseURL: "http://127.0.0.1:1/v1", Model: "m", Timeout: time.Second})
+	if err := e.Ready(context.Background()); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("err = %v, want ErrUnavailable", err)
+	}
+}
+
+// And one that stops for good eventually disappears, rather than being assumed
+// present forever.
+func TestLongGoneServerBecomesUnavailable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"object":"list","data":[{"id":"m"}]}`))
+	}))
+	e := NewHTTP(Config{BaseURL: srv.URL + "/v1", Model: "m", Timeout: time.Second})
+	if err := e.Ready(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	srv.Close()
+
+	// Pretend the last good answer was longer ago than the grace window.
+	e.mu.Lock()
+	e.lastProbe = time.Time{}
+	e.lastGood = time.Now().Add(-stillThereFor - time.Minute)
+	e.mu.Unlock()
+
+	if err := e.Ready(context.Background()); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("a server gone for good should be unavailable, got %v", err)
+	}
+}
+
+func TestUnconfiguredIsUnavailable(t *testing.T) {
+	e := NewHTTP(Config{})
+	if err := e.Ready(context.Background()); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("err = %v", err)
 	}
 }

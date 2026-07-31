@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -28,6 +30,7 @@ type HTTPEngine struct {
 	mu         sync.Mutex
 	lastProbe  time.Time
 	lastResult error
+	lastGood   time.Time
 }
 
 // NewHTTP builds an engine from config. It performs no I/O.
@@ -53,7 +56,22 @@ func (e *HTTPEngine) Describe() string {
 	return e.cfg.Model + " @ " + e.cfg.BaseURL
 }
 
-const probeInterval = 30 * time.Second
+const (
+	probeInterval = 30 * time.Second
+
+	// How long a server that answered once is still assumed to be there.
+	//
+	// This exists because of how local inference actually behaves: LiteRT-LM's
+	// server handles one request at a time, so for the entire minute it spends
+	// generating an answer it accepts nothing else. A probe during that window
+	// times out even though the model is working perfectly — and without this
+	// grace the Assistant link would vanish from the menu exactly while
+	// somebody was waiting for it to reply.
+	//
+	// A genuinely stopped server still disappears, just after this window
+	// rather than instantly.
+	stillThereFor = 10 * time.Minute
+)
 
 // Ready reports whether the server answers, cached for a short window.
 func (e *HTTPEngine) Ready(ctx context.Context) error {
@@ -88,9 +106,26 @@ func (e *HTTPEngine) Ready(ctx context.Context) error {
 		err = fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 
+	now := time.Now()
 	e.mu.Lock()
-	e.lastProbe, e.lastResult = time.Now(), err
-	e.mu.Unlock()
+	defer e.mu.Unlock()
+	e.lastProbe = now
+	if err == nil {
+		e.lastGood = now
+		e.lastResult = nil
+		return nil
+	}
+	// A server that answered recently is busy, not gone. Reporting it missing
+	// would hide the feature mid-answer, which is when it is most obviously
+	// present.
+	if !e.lastGood.IsZero() && now.Sub(e.lastGood) < stillThereFor {
+		e.lastResult = nil
+		// Re-probe sooner than usual, so a server that really did stop is
+		// noticed promptly once it stops being merely busy.
+		e.lastProbe = now.Add(-probeInterval + 5*time.Second)
+		return nil
+	}
+	e.lastResult = err
 	return err
 }
 
@@ -202,7 +237,7 @@ func (e *HTTPEngine) Complete(ctx context.Context, msgs []Message, tools []ToolS
 
 	resp, err := e.client.Do(req)
 	if err != nil {
-		return Reply{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return Reply{}, classify(err)
 	}
 	defer resp.Body.Close()
 
@@ -258,4 +293,18 @@ func (e *HTTPEngine) auth(r *http.Request) {
 	if e.cfg.APIKey != "" {
 		r.Header.Set("Authorization", "Bearer "+e.cfg.APIKey)
 	}
+}
+
+// classify separates "the model is slow" from "the model is gone". Both arrive
+// from http.Client as the same kind of error, and the shopkeeper needs
+// different advice for each.
+func classify(err error) error {
+	if errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("%w: %v", ErrTimedOut, err)
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return fmt.Errorf("%w: %v", ErrTimedOut, err)
+	}
+	return fmt.Errorf("%w: %v", ErrUnavailable, err)
 }

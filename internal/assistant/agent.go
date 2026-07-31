@@ -12,6 +12,9 @@ type Agent struct {
 	Engine Engine
 	Tools  *Toolset
 	Steps  int // maximum tool rounds; zero means the config default
+
+	// Language is what to answer in. The zero value means English.
+	Language Language
 }
 
 // Trace records what happened, so the UI can show which figures the answer was
@@ -31,6 +34,10 @@ type Answer struct {
 	Trace   []Trace
 	Steps   int
 	Stopped string // set when the loop hit a limit rather than finishing
+
+	// WrongLanguage is set when the model answered in a script the reader
+	// cannot be expected to read, and would not correct it when asked.
+	WrongLanguage bool
 }
 
 // systemPrompt frames the job.
@@ -51,7 +58,9 @@ Rules you must follow:
   screen does it, and let them do it.
 - Answer briefly and in plain language. The person reading is behind a counter, not at a desk.
 - Amounts already include the shop's currency symbol when a tool gives them to you. Repeat them as
-  they came.`
+  they came.
+- Write plain sentences. No markdown, no asterisks, no headings. Use a short list only when the
+  answer really is a list.`
 
 // Run answers one question.
 func (a *Agent) Run(ctx context.Context, history []Message, question string) (Answer, error) {
@@ -63,8 +72,13 @@ func (a *Agent) Run(ctx context.Context, history []Message, question string) (An
 		steps = 6
 	}
 
+	lang := a.Language
+	if lang.InScript == nil {
+		lang = LanguageFor("en")
+	}
+
 	msgs := make([]Message, 0, len(history)+4)
-	msgs = append(msgs, Message{Role: RoleSystem, Text: systemPrompt})
+	msgs = append(msgs, Message{Role: RoleSystem, Text: systemPrompt + lang.instruction()})
 	msgs = append(msgs, history...)
 	msgs = append(msgs, Message{Role: RoleUser, Text: question})
 
@@ -86,6 +100,7 @@ func (a *Agent) Run(ctx context.Context, history []Message, question string) (An
 			if out.Text == "" {
 				out.Text = "I could not work that one out."
 			}
+			out.Text, out.WrongLanguage = a.ensureLanguage(ctx, lang, msgs, out.Text)
 			return out, nil
 		}
 
@@ -130,4 +145,34 @@ func (a *Agent) Run(ctx context.Context, history []Message, question string) (An
 		out.Text = "I gathered the figures but could not summarise them."
 	}
 	return out, nil
+}
+
+// ensureLanguage gives the model one chance to correct an answer written in the
+// wrong script.
+//
+// One retry rather than a loop: if naming the language twice does not work, a
+// third time will not either, and the shopkeeper is already waiting. Returning
+// the original text alongside the flag lets the caller decide what to show —
+// throwing the answer away entirely would lose figures that are probably
+// correct even when the words around them are not readable.
+func (a *Agent) ensureLanguage(ctx context.Context, lang Language, msgs []Message, answer string) (string, bool) {
+	if !lang.WrongScript(answer) {
+		return answer, false
+	}
+	msgs = append(msgs,
+		Message{Role: RoleAssistant, Text: answer},
+		Message{Role: RoleUser, Text: fmt.Sprintf(
+			"That was not %s. Write the same answer again, entirely in %s using %s script, "+
+				"keeping every amount exactly as it was.",
+			lang.Name, lang.Name, lang.Script)},
+	)
+	retry, err := a.Engine.Complete(ctx, msgs, nil)
+	if err != nil {
+		return answer, true
+	}
+	corrected := strings.TrimSpace(retry.Text)
+	if corrected == "" || lang.WrongScript(corrected) {
+		return answer, true
+	}
+	return corrected, false
 }

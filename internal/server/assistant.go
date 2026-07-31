@@ -10,6 +10,7 @@ import (
 
 	"github.com/channyeintun/pos/internal/assistant"
 	"github.com/channyeintun/pos/internal/config"
+	"github.com/channyeintun/pos/internal/store"
 )
 
 // The conversation lives in the page, not on the server: it is posted back with
@@ -65,23 +66,36 @@ func (s *Server) postAssistantAsk(w http.ResponseWriter, r *http.Request) {
 
 	history := decodeHistory(r)
 
-	// A slow model must not hold a request open indefinitely; the operator gets
-	// a plain timeout instead of a spinner that never stops.
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	// The overall bound has to exceed one completion's, or it cuts off a loop
+	// the engine was still happy to run: a question needing a tool costs two
+	// completions, and on a counter CPU each can take minutes.
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
 
-	agent := &assistant.Agent{Engine: s.assistant, Tools: s.assistantTools}
+	agent := &assistant.Agent{
+		Engine: s.assistant,
+		Tools:  s.assistantTools,
+		// The shopkeeper reads the app in one language; the answer should
+		// arrive in the same one.
+		Language: assistant.LanguageFor(string(localeFor(r, settingsFor(s, r)))),
+	}
 	answer, err := agent.Run(ctx, history, question)
 
 	entry := assistantExchange{Question: question}
 	switch {
 	case err == nil:
 		entry.Answer = answer.Text
+		entry.Blocks = assistant.Format(answer.Text)
 		entry.Trace = answer.Trace
 		entry.Stopped = answer.Stopped
+		// A small model asked in Burmese sometimes answers in a neighbouring
+		// script. The figures are still shown, with a note, because they are
+		// usually right even when the words around them cannot be read.
+		entry.WrongLanguage = answer.WrongLanguage
 	case errors.Is(err, assistant.ErrUnavailable):
 		entry.Error = cat.T("assistant.model_unreachable")
-	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+	case errors.Is(err, assistant.ErrTimedOut),
+		errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		entry.Error = cat.T("assistant.took_too_long")
 	default:
 		s.log.Warn("assistant", "error", err)
@@ -107,9 +121,14 @@ func (s *Server) postAssistantAsk(w http.ResponseWriter, r *http.Request) {
 type assistantExchange struct {
 	Question string
 	Answer   string
+	Blocks   []assistant.Block
 	Error    string
 	Stopped  string
 	Trace    []assistant.Trace
+
+	// WrongLanguage means the answer came back in a script the reader probably
+	// cannot read.
+	WrongLanguage bool
 }
 
 // decodeHistory reads the conversation the page posted back.
@@ -170,4 +189,15 @@ func buildAssistant(cfg config.Config, log *slog.Logger) assistant.Engine {
 		})
 	}
 	return nil
+}
+
+// settingsFor loads settings for locale resolution, tolerating failure: a
+// settings read that fails should cost the assistant its language, not the
+// whole request.
+func settingsFor(s *Server, r *http.Request) store.Settings {
+	settings, err := s.store.Settings(r.Context())
+	if err != nil {
+		s.log.Error("load settings for assistant", "error", err)
+	}
+	return settings
 }

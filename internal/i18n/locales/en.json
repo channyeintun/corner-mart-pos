@@ -112,6 +112,7 @@
   "assistant.went_wrong": "The assistant could not answer that.",
   "assistant.what_it_can_see": "What it can see",
   "assistant.where_this_came_from": "Where these figures came from",
+  "assistant.wrong_language": "The model replied in the wrong language. The figures above come from the shop's own records and are correct; the wording may not be readable.",
   "categories.add_a_category": "Add a category",
   "categories.add_category": "Add category",
   "categories.colour": "Colour",

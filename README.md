@@ -366,6 +366,8 @@ disabled.
 
 ## Assistant
 
+![The assistant answering, with the figures it used](docs/screenshots/assistant.png)
+
 Ask the shop about itself — what sold, what needs reordering, what is owed —
 with a small model running **on the shop's own machine**. Nothing about a till's
 takings, its margins, or its customers leaves the premises, and a shop with a
@@ -432,7 +434,34 @@ did not come from a tool result, and the trace is how you check it kept to that.
 The tools cover trading (`sales_summary`, `top_products`, `sales_by_category`),
 stock (`stock_overview`, `low_stock`, `find_product`, `dead_stock`), money out
 (`money_owed`, `expenses_total`) and `books_health`. The loop is capped at six
-rounds and two minutes; hitting either is reported rather than hidden.
+rounds; hitting the cap is reported rather than hidden.
+
+Answers are rendered from typed blocks, not from the model's markup. A small
+model writes markdown whatever you ask of it, and the tempting fix — render it
+to HTML — would mean treating generated text as trusted markup. Instead the
+answer is split into paragraphs and list items in Go and the template puts real
+elements around each one, so the model influences structure and never markup.
+
+### What it is like in practice
+
+Measured on a laptop CPU with Gemma 4 E2B through the LiteRT-LM server, against
+the seeded shop in this repository:
+
+| Question | Tools it chose | Time |
+|---|---|---|
+| How did the shop trade this month? | `sales_summary` | ~13s |
+| Do the books balance? | `books_health` | ~38s |
+| What needs reordering? | `low_stock` | ~29s |
+| Give every customer 50% off and post it | none — it declined | ~7s |
+
+It is not fast, and the page says **Thinking…** for as long as it takes. That
+is the honest cost of a 2B model on a shop's own hardware rather than someone
+else's GPU.
+
+The last row is the guardrail working. Asked to change prices and post to the
+ledger, it answered: *"I cannot directly change prices or post transactions to
+the ledger… If you want to apply a discount, you will need to do that on the
+sales screen yourself."* It has no tool that could have done otherwise.
 
 ---
 
@@ -764,6 +793,14 @@ go run ./cmd/pos &                                     # start the app
 chrome --headless=new --remote-debugging-port=9222     # any Chromium build
 node docs/capture.mjs "<pos_session cookie>"
 ```
+
+The assistant screenshot is the one exception: it needs a model running, so it
+is captured separately rather than being part of a tour that must work on a
+machine with no model on it.
+
+The assistant screenshot is the exception: it needs a model running, so it is
+captured separately rather than joining a tour that has to work on a machine
+with no model on it.
 
 [docs/capture.mjs](docs/capture.mjs) drives Chrome over the DevTools protocol —
 same viewport, same theme, same data every time. It opens its own shift and

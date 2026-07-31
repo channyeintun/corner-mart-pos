@@ -112,6 +112,7 @@
   "assistant.went_wrong": "အကူအညီပေးစနစ်မှ မဖြေဆိုနိုင်ပါ။",
   "assistant.what_it_can_see": "မြင်နိုင်သည့် အချက်အလက်များ",
   "assistant.where_this_came_from": "ဤကိန်းဂဏန်းများ မည်သည့်နေရာမှ ရရှိသနည်း",
+  "assistant.wrong_language": "မော်ဒယ်မှ ဘာသာစကား မှားယွင်း၍ ဖြေဆိုထားသည်။ အထက်ပါ ကိန်းဂဏန်းများမှာ ဆိုင်၏ မှတ်တမ်းများမှ ဖြစ်၍ မှန်ကန်သော်လည်း စာသားမှာ ဖတ်၍ မရနိုင်ပါ။",
   "categories.add_a_category": "အမျိုးအစား ထည့်ရန်",
   "categories.add_category": "အမျိုးအစား ထည့်ရန်",
   "categories.colour": "အရောင်",

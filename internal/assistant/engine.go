@@ -5,26 +5,28 @@
 // premises to answer "what sold badly last week", and a shop with a flaky
 // connection should not lose the feature when the line drops.
 //
-// # Why HTTP and not a library
+// # Two backends, one interface
 //
-// LiteRT-LM's own runtime is C++. Binding to it would mean cgo, and cgo is the
-// one thing this project has consistently refused: the SQLite driver is pure Go
-// for the same reason. A cgo dependency would cost cross-compilation, the
-// single static binary, and the "copy one file to the counter machine" story.
+// LiteRT-LM can be reached two ways, and which is right depends on the shop
+// rather than on the code, so both exist behind [Engine]:
 //
-// LiteRT-LM's CLI exposes an OpenAI-compatible server, so the POS can speak
-// plain HTTP to it from pure Go and keep every one of those properties. The
-// same wire format means Ollama or llama.cpp work unchanged if a shop already
-// runs one, which is why this package targets the protocol rather than the
-// product.
+//   - [HTTPEngine] talks to its CLI's OpenAI-compatible server. Pure Go, so the
+//     binary still cross-compiles and still ships as one static file; the cost
+//     is a second process to start. Ollama and llama.cpp speak the same wire
+//     format, so a shop already running one can point at that instead.
+//   - [Embedded] links its C API straight in, under `-tags litertlm`. Nothing
+//     else to start; the cost is cgo, a C++ toolchain per target, and a Bazel
+//     build of LiteRT-LM.
 //
-// # The trade this makes
+// The model file is a multi-gigabyte .litertlm either way, so a local model
+// always means a second artefact. The only question is whether cgo comes with
+// it — which is why this is a build tag and not a decision made here.
 //
-// It is a second process. That is a real cost against "one binary", and the
-// design answers it by making the assistant strictly optional: when the model
-// is not reachable the feature hides itself and the till is unaffected. A shop
-// that never sets it up never knows it exists, and no code path in a sale ever
-// waits on a model.
+// # Strictly optional
+//
+// When no model is configured or reachable the feature hides itself and the
+// till is unaffected. A shop that never sets it up never knows it exists, and
+// no code path in a sale ever waits on a model.
 package assistant
 
 import (
@@ -100,6 +102,11 @@ type Engine interface {
 // "hide the feature", never as an error worth showing on a till.
 var ErrUnavailable = errors.New("assistant: no model available")
 
+// ErrTimedOut means the model is there and working, just not fast enough. It is
+// deliberately distinct from ErrUnavailable: telling a shopkeeper to go and
+// check a process that is running perfectly well is worse than useless.
+var ErrTimedOut = errors.New("assistant: the model took too long")
+
 // Config is what an operator sets.
 type Config struct {
 	// BaseURL of an OpenAI-compatible server, e.g. http://127.0.0.1:8081/v1
@@ -114,8 +121,13 @@ type Config struct {
 	// none, but a shop putting the model on another machine on the LAN may.
 	APIKey string
 
-	// Timeout bounds a single completion. A small model on a counter PC is not
-	// fast, and the operator is watching a spinner.
+	// Timeout bounds a single completion.
+	//
+	// Measured rather than guessed: Gemma 4 E2B on a laptop CPU answers a
+	// one-tool question in about 15 seconds, but summarising a ten-line stock
+	// list runs past 90. The default has headroom for the slow case because
+	// the alternative — failing a question that would have worked — is the
+	// worse outcome for someone who has already waited a minute.
 	Timeout time.Duration
 
 	// MaxSteps bounds the tool-calling loop. Without it a model that keeps
@@ -129,7 +141,7 @@ func (c Config) Defaults() Config {
 		c.Model = "gemma-4-E2B-it"
 	}
 	if c.Timeout <= 0 {
-		c.Timeout = 90 * time.Second
+		c.Timeout = 4 * time.Minute
 	}
 	if c.MaxSteps <= 0 {
 		c.MaxSteps = 6
