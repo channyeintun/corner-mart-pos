@@ -13,7 +13,7 @@ import (
 // reportData builds whichever report the query string asks for. Keeping them
 // in one place means the period picker and the CSV export work for all of them.
 func (s *Server) reportData(r *http.Request) (map[string]any, error) {
-	from, to, label, period := dateRange(r)
+	from, to, label, period := dateRange(r, s.tr(r))
 	report := queryString(r, "report")
 	if report == "" {
 		report = "overview"
@@ -168,7 +168,7 @@ func (s *Server) getReportData(w http.ResponseWriter, r *http.Request) {
 
 // getReportExport streams the current report as CSV for a spreadsheet.
 func (s *Server) getReportExport(w http.ResponseWriter, r *http.Request) {
-	from, to, label, _ := dateRange(r)
+	from, to, label, _ := dateRange(r, s.tr(r))
 	report := queryString(r, "report")
 	if report == "" {
 		report = "products"

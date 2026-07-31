@@ -345,7 +345,7 @@ func queryDate(r *http.Request, name string) (time.Time, bool) {
 
 // dateRange resolves the from/to/period query parameters used by the reports
 // and history screens into a concrete window.
-func dateRange(r *http.Request) (from, to time.Time, label, period string) {
+func dateRange(r *http.Request, cat *i18n.Catalogue) (from, to time.Time, label, period string) {
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	period = queryString(r, "period")
@@ -355,23 +355,23 @@ func dateRange(r *http.Request) (from, to time.Time, label, period string) {
 		if !ok2 {
 			t = today
 		}
-		return f, t.AddDate(0, 0, 1), f.Format("2 Jan") + " – " + t.Format("2 Jan 2006"), "custom"
+		return f, t.AddDate(0, 0, 1), cat.FormatTime(f, "2 Jan") + " – " + cat.FormatTime(t, "2 Jan 2006"), "custom"
 	}
 
 	switch period {
 	case "yesterday":
-		return today.AddDate(0, 0, -1), today, "Yesterday", period
+		return today.AddDate(0, 0, -1), today, cat.T("common.yesterday"), period
 	case "7d":
-		return today.AddDate(0, 0, -6), today.AddDate(0, 0, 1), "Last 7 days", period
+		return today.AddDate(0, 0, -6), today.AddDate(0, 0, 1), cat.T("sales.last_7_days"), period
 	case "30d":
-		return today.AddDate(0, 0, -29), today.AddDate(0, 0, 1), "Last 30 days", period
+		return today.AddDate(0, 0, -29), today.AddDate(0, 0, 1), cat.T("sales.last_30_days"), period
 	case "month":
 		start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
-		return start, start.AddDate(0, 1, 0), start.Format("January 2006"), period
+		return start, start.AddDate(0, 1, 0), cat.FormatTime(start, "January 2006"), period
 	case "all":
-		return time.Date(2000, 1, 1, 0, 0, 0, 0, now.Location()), today.AddDate(0, 0, 1), "All time", period
+		return time.Date(2000, 1, 1, 0, 0, 0, 0, now.Location()), today.AddDate(0, 0, 1), cat.T("common.all_time"), period
 	default:
-		return today, today.AddDate(0, 0, 1), "Today", "today"
+		return today, today.AddDate(0, 0, 1), cat.T("common.today"), "today"
 	}
 }
 

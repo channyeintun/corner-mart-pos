@@ -369,6 +369,7 @@ disabled.
 | Database | SQLite via `modernc.org/sqlite` — pure Go, no cgo, no server |
 | Frontend | htmx 2.0.10, served from the binary |
 | Design | Material Design 3, one hand-written stylesheet, no build step |
+| Languages | English and Burmese (မြန်မာ), switchable per till |
 | Dependencies | Two: the SQLite driver and `x/crypto` for bcrypt |
 
 Templates and assets are embedded, so `go build ./cmd/pos` produces a single
@@ -402,6 +403,38 @@ compact and a toolbar filter renders as a short outlined control rather than the
 not a form. And Roboto, MD3's type family, ships inside the binary as a single
 37 KB variable font rather than being fetched from a CDN, because the till is
 meant to keep working with the network unplugged.
+
+### Languages
+
+The interface ships in English and Burmese. A till picks its language from the
+top bar; Settings holds the default a new browser starts in. Resolution order
+is cookie, then store setting, then `Accept-Language` — the cookie wins because
+the person at the counter is the one who chose it, and their choice should
+survive a settings change made from the office.
+
+`internal/i18n` holds flat key/value JSON catalogues embedded in the binary, so
+a translation travels with the executable. The renderer compiles one template
+set per locale and bakes the catalogue into the `t` function, which is what
+lets a template write `{{t "some.key"}}` anywhere — including inside a `range`,
+where a translator carried on the data map would need `$` to reach.
+
+A missing message falls back to English rather than rendering a dotted key at
+the till. That is right on the counter and a good way to hide a half-finished
+translation, so the tests carry the other half of the deal: parity in both
+directions, matching format verbs between locales, and every message actually
+formatting without `Sprintf` complaining.
+
+Sentences are translated whole. Where the markup had split one at an
+interpolation — "After `{{money}}` of running costs" as two halves — it became a
+single message with a placeholder, because word order is not universal and a
+translator handed the halves cannot put them back together.
+
+Burmese needs a font: Roboto has no Myanmar glyphs. Noto Sans Myanmar (OFL)
+ships alongside it, and because the two declare disjoint unicode ranges the
+browser picks per character — an English till never fetches the Myanmar file,
+and a Burmese page still sets its prices in Roboto. The script stacks marks
+above and below the baseline, so `:lang(my)` carries taller line heights.
+Amounts stay in Latin digits, which is what Myanmar retail uses.
 
 ### Money
 

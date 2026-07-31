@@ -14,7 +14,7 @@ import (
 
 // accountingData assembles whichever accounting view the query string asks for.
 func (s *Server) accountingData(r *http.Request) (map[string]any, error) {
-	from, to, label, period := dateRange(r)
+	from, to, label, period := dateRange(r, s.tr(r))
 	view := queryString(r, "view")
 	if view == "" {
 		view = "summary"
@@ -243,7 +243,7 @@ func (s *Server) renderAccountingBody(w http.ResponseWriter, r *http.Request) {
 
 // getAccountingExport streams the current accounting view as CSV.
 func (s *Server) getAccountingExport(w http.ResponseWriter, r *http.Request) {
-	from, to, label, _ := dateRange(r)
+	from, to, label, _ := dateRange(r, s.tr(r))
 	view := queryString(r, "view")
 	if view == "" {
 		view = "trial"
@@ -336,7 +336,7 @@ func (s *Server) getAccountingExport(w http.ResponseWriter, r *http.Request) {
 // --- expenses ---------------------------------------------------------------
 
 func (s *Server) expensesData(r *http.Request) (map[string]any, error) {
-	from, to, label, period := dateRange(r)
+	from, to, label, period := dateRange(r, s.tr(r))
 	end := to.AddDate(0, 0, -1)
 
 	list, err := s.store.Expenses(r.Context(), from, end, queryInt(r, "account"), 200)

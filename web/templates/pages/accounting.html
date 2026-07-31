@@ -37,7 +37,8 @@
               {{else if eq $v "ledger"}}{{t "accounting.general_ledger"}}
               {{else if eq $v "accounts"}}{{t "accounting.chart_of_accounts"}}
               {{else if eq $v "periods"}}{{t "accounting.periods"}}
-              {{else}}{{title $v}}{{end}}
+              {{else if eq $v "journal"}}{{t "accounting.journal"}}
+              {{else}}{{t "accounting.summary"}}{{end}}
             </button>
           {{end}}
         </div>

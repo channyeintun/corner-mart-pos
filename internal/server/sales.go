@@ -13,7 +13,7 @@ func (s *Server) saleFilterFrom(r *http.Request) store.SaleFilter {
 	if page < 1 {
 		page = 1
 	}
-	from, to, _, _ := dateRange(r)
+	from, to, _, _ := dateRange(r, s.tr(r))
 	filter := store.SaleFilter{
 		Search: queryString(r, "q"),
 		Status: queryString(r, "status"),
@@ -42,7 +42,7 @@ func (s *Server) salesData(r *http.Request) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	from, to, label, period := dateRange(r)
+	from, to, label, period := dateRange(r, s.tr(r))
 	totals, err := s.store.PeriodTotals(r.Context(), from, to)
 	if err != nil {
 		return nil, err

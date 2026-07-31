@@ -31,11 +31,11 @@ func funcs(cat *i18n.Catalogue) template.FuncMap {
 		"qty":       formatQty,
 		"pct":       formatPct,
 		"rate":      money.FormatRate,
-		"date":      func(t time.Time) string { return localDate(cat, t, "2 Jan 2006") },
-		"dateShort": func(t time.Time) string { return localDate(cat, t, "2 Jan") },
+		"date":      func(t time.Time) string { return cat.FormatTime(t, "2 Jan 2006") },
+		"dateShort": func(t time.Time) string { return cat.FormatTime(t, "2 Jan") },
 		"dateISO":   func(t time.Time) string { return t.Local().Format("2006-01-02") },
-		"timeOnly":  func(t time.Time) string { return localDate(cat, t, "3:04 PM") },
-		"datetime":  func(t time.Time) string { return localDate(cat, t, "2 Jan 2006, 3:04 PM") },
+		"timeOnly":  func(t time.Time) string { return cat.FormatTime(t, "3:04 PM") },
+		"datetime":  func(t time.Time) string { return cat.FormatTime(t, "2 Jan 2006, 3:04 PM") },
 		"ago":       func(t time.Time) string { return humanAgo(cat, t) },
 		"dur":       func(d time.Duration) string { return humanDuration(cat, d) },
 		"ptrTime":   func(t *time.Time) time.Time { return derefTime(t) },
@@ -134,29 +134,6 @@ func formatPct(v float64) string {
 	return strconv.FormatFloat(v, 'f', 1, 64) + "%"
 }
 
-// localDate formats a time and then swaps the English names Go's formatter
-// hardcodes for the ones in the catalogue. Substituting after the fact — rather
-// than assembling the string from parts — keeps every caller's layout string
-// working unchanged, and the replacements are unambiguous because a localised
-// month name never contains a Latin month abbreviation or AM/PM.
-func localDate(cat *i18n.Catalogue, t time.Time, layout string) string {
-	t = t.Local()
-	out := t.Format(layout)
-	if cat.Locale() == i18n.EN {
-		return out
-	}
-	if mon := t.Format("Jan"); strings.Contains(out, mon) {
-		out = strings.Replace(out, mon, cat.T("month.short."+strings.ToLower(mon)), 1)
-	}
-	for _, half := range []string{"AM", "PM"} {
-		if strings.Contains(out, half) {
-			out = strings.Replace(out, half, cat.T("time."+strings.ToLower(half)), 1)
-			break
-		}
-	}
-	return out
-}
-
 func humanAgo(cat *i18n.Catalogue, t time.Time) string {
 	d := time.Since(t)
 	switch {
@@ -169,7 +146,7 @@ func humanAgo(cat *i18n.Catalogue, t time.Time) string {
 	case d < 7*24*time.Hour:
 		return cat.T("ago.days", int(d.Hours()/24))
 	default:
-		return localDate(cat, t, "2 Jan")
+		return cat.FormatTime(t, "2 Jan")
 	}
 }
 

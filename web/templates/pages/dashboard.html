@@ -3,7 +3,7 @@
   <div class="page" data-page-title="{{t "dashboard.dashboard"}}">
     <div class="page__head">
       <div>
-        <h2>{{t "dashboard.good"}} {{if lt .Now.Hour 12}}{{t "dashboard.morning"}}{{else if lt .Now.Hour 18}}{{t "dashboard.afternoon"}}{{else}}{{t "dashboard.evening"}}{{end}}, {{firstName .User.Name}}</h2>
+        <h2>{{if lt .Now.Hour 12}}{{t "dashboard.greet_morning" (firstName .User.Name)}}{{else if lt .Now.Hour 18}}{{t "dashboard.greet_afternoon" (firstName .User.Name)}}{{else}}{{t "dashboard.greet_evening" (firstName .User.Name)}}{{end}}</h2>
         <p>{{date .Now}} · {{.Settings.StoreName}}</p>
       </div>
       <span class="spacer"></span>
