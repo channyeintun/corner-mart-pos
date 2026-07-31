@@ -44,24 +44,24 @@
     <div class="card__head"><h3>Store</h3></div>
     <div class="card__body">
       <div class="formgrid">
-        <div class="field span-2"><label for="store_name">Store name</label><input class="input" id="store_name" name="store_name" value="{{.Settings.StoreName}}"></div>
-        <div class="field"><label for="store_phone">Phone</label><input class="input" id="store_phone" name="store_phone" value="{{.Settings.StorePhone}}"></div>
-        <div class="field span-2"><label for="store_address">Address</label><input class="input" id="store_address" name="store_address" value="{{.Settings.StoreAddress}}"></div>
-        <div class="field"><label for="store_tax_id">Tax ID</label><input class="input" id="store_tax_id" name="store_tax_id" value="{{.Settings.StoreTaxID}}"></div>
+        <div class="field span-2"><label for="store_name">Store name</label><input class="input" id="store_name" name="store_name" value="{{.Settings.StoreName}}" placeholder=" "></div>
+        <div class="field"><label for="store_phone">Phone</label><input class="input" id="store_phone" name="store_phone" value="{{.Settings.StorePhone}}" placeholder=" "></div>
+        <div class="field span-2"><label for="store_address">Address</label><input class="input" id="store_address" name="store_address" value="{{.Settings.StoreAddress}}" placeholder=" "></div>
+        <div class="field"><label for="store_tax_id">Tax ID</label><input class="input" id="store_tax_id" name="store_tax_id" value="{{.Settings.StoreTaxID}}" placeholder=" "></div>
 
-        <div class="field"><label for="currency_symbol">Currency symbol</label><input class="input" id="currency_symbol" name="currency_symbol" value="{{.Settings.Currency}}" maxlength="4"></div>
-        <div class="field"><label for="currency_code">Currency code</label><input class="input" id="currency_code" name="currency_code" value="{{.Settings.CurrencyCode}}" maxlength="4"></div>
-        <div class="field"><label for="receipt_prefix">Receipt prefix</label><input class="input" id="receipt_prefix" name="receipt_prefix" value="{{.Settings.ReceiptPrefix}}" maxlength="4"></div>
+        <div class="field"><label for="currency_symbol">Currency symbol</label><input class="input" id="currency_symbol" name="currency_symbol" value="{{.Settings.Currency}}" maxlength="4" placeholder=" "></div>
+        <div class="field"><label for="currency_code">Currency code</label><input class="input" id="currency_code" name="currency_code" value="{{.Settings.CurrencyCode}}" maxlength="4" placeholder=" "></div>
+        <div class="field"><label for="receipt_prefix">Receipt prefix</label><input class="input" id="receipt_prefix" name="receipt_prefix" value="{{.Settings.ReceiptPrefix}}" maxlength="4" placeholder=" "></div>
 
-        <div class="field"><label for="loyalty">Loyalty points per {{.Settings.Currency}}1</label><input class="input" id="loyalty" name="loyalty_points_per_unit" value="{{.Settings.LoyaltyRate}}" inputmode="decimal"></div>
-        <div class="field"><label for="minage">Default minimum age</label><input class="input" id="minage" name="default_min_age" value="{{.Settings.DefaultMinAge}}" inputmode="numeric"></div>
+        <div class="field"><label for="loyalty">Loyalty points per {{.Settings.Currency}}1</label><input class="input" id="loyalty" name="loyalty_points_per_unit" value="{{.Settings.LoyaltyRate}}" inputmode="decimal" placeholder=" "></div>
+        <div class="field"><label for="minage">Default minimum age</label><input class="input" id="minage" name="default_min_age" value="{{.Settings.DefaultMinAge}}" inputmode="numeric" placeholder=" "></div>
       </div>
 
       <hr class="divider mt-4">
 
       <div class="formgrid mt-3">
         <div class="field span-2"><label for="receipt_header">Receipt header</label><input class="input" id="receipt_header" name="receipt_header" value="{{.Settings.ReceiptHeader}}" placeholder="Printed under the shop details"></div>
-        <div class="field span-2"><label for="receipt_footer">Receipt footer</label><input class="input" id="receipt_footer" name="receipt_footer" value="{{.Settings.ReceiptFooter}}"></div>
+        <div class="field span-2"><label for="receipt_footer">Receipt footer</label><input class="input" id="receipt_footer" name="receipt_footer" value="{{.Settings.ReceiptFooter}}" placeholder=" "></div>
       </div>
 
       <hr class="divider mt-4">

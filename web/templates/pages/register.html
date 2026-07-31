@@ -411,7 +411,7 @@
       </div>
       <div class="field mt-3">
         <label for="open-qty">Quantity</label>
-        <input class="input" id="open-qty" name="qty" inputmode="decimal" value="{{qty .Qty}}">
+        <input class="input" id="open-qty" name="qty" inputmode="decimal" value="{{qty .Qty}}" placeholder=" ">
       </div>
     </div>
     <div class="modal__foot">
@@ -526,7 +526,7 @@
         <div class="inputgroup">
           <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
           <input class="input input--money" id="line-price" name="price" inputmode="decimal"
-                 value="{{moneyRaw .Item.UnitPrice}}" autofocus data-autofocus>
+                 value="{{moneyRaw .Item.UnitPrice}}" autofocus data-autofocus placeholder=" ">
           <button class="btn" type="submit">Set</button>
         </div>
       </div>
@@ -544,7 +544,7 @@
         <div class="inputgroup">
           <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
           <input class="input input--money" id="line-discount" name="amount" inputmode="decimal"
-                 value="{{moneyRaw .Item.Discount}}">
+                 value="{{moneyRaw .Item.Discount}}" placeholder=" ">
           <button class="btn" type="submit">Apply</button>
         </div>
       </div>
@@ -578,7 +578,7 @@
         <div class="inputgroup">
           <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
           <input class="input input--money input--lg" id="cart-discount" name="amount" inputmode="decimal"
-                 value="{{moneyRaw .Cart.Discount}}" autofocus data-autofocus>
+                 value="{{moneyRaw .Cart.Discount}}" autofocus data-autofocus placeholder=" ">
         </div>
         <span class="field__hint">Subtotal is {{.Settings.Currency}}{{money .Cart.Subtotal}}</span>
       </div>

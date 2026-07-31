@@ -183,7 +183,7 @@
       <div class="formgrid">
         <div class="field span-2">
           <label for="p-name">Product name</label>
-          <input class="input" id="p-name" name="name" value="{{.Product.Name}}" required autofocus data-autofocus>
+          <input class="input" id="p-name" name="name" value="{{.Product.Name}}" required autofocus data-autofocus placeholder=" ">
         </div>
         <div class="field">
           <label for="p-emoji">Tile icon</label>
@@ -193,15 +193,15 @@
 
         <div class="field">
           <label for="p-sku">SKU</label>
-          <input class="input" id="p-sku" name="sku" value="{{.Product.SKU}}" required>
+          <input class="input" id="p-sku" name="sku" value="{{.Product.SKU}}" required placeholder=" ">
         </div>
         <div class="field">
           <label for="p-barcode">Barcode</label>
-          <input class="input" id="p-barcode" name="barcode" value="{{.Product.Barcode}}" inputmode="numeric">
+          <input class="input" id="p-barcode" name="barcode" value="{{.Product.Barcode}}" inputmode="numeric" placeholder=" ">
         </div>
         <div class="field">
           <label for="p-unit">Unit</label>
-          <input class="input" id="p-unit" name="unit" value="{{default "ea" .Product.Unit}}" list="unit-options">
+          <input class="input" id="p-unit" name="unit" value="{{default "ea" .Product.Unit}}" list="unit-options" placeholder=" ">
           <datalist id="unit-options">
             <option value="ea"><option value="pk"><option value="kg"><option value="g"><option value="L"><option value="ml">
           </datalist>
@@ -239,14 +239,14 @@
           <label for="p-cost">Cost price</label>
           <div class="inputgroup">
             <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
-            <input class="input input--money" id="p-cost" name="cost" inputmode="decimal" value="{{moneyRaw .Product.Cost}}">
+            <input class="input input--money" id="p-cost" name="cost" inputmode="decimal" value="{{moneyRaw .Product.Cost}}" placeholder=" ">
           </div>
         </div>
         <div class="field">
           <label for="p-price">Retail price</label>
           <div class="inputgroup">
             <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
-            <input class="input input--money" id="p-price" name="price" inputmode="decimal" value="{{moneyRaw .Product.Price}}">
+            <input class="input input--money" id="p-price" name="price" inputmode="decimal" value="{{moneyRaw .Product.Price}}" placeholder=" ">
           </div>
         </div>
         <div class="field">
@@ -256,18 +256,18 @@
 
         <div class="field">
           <label for="p-reorder">Reorder level</label>
-          <input class="input" id="p-reorder" name="reorder_level" inputmode="decimal" value="{{qty .Product.ReorderLevel}}">
+          <input class="input" id="p-reorder" name="reorder_level" inputmode="decimal" value="{{qty .Product.ReorderLevel}}" placeholder=" ">
           <span class="field__hint">Flagged as low at or below this</span>
         </div>
         <div class="field">
           <label for="p-reorderqty">Reorder quantity</label>
-          <input class="input" id="p-reorderqty" name="reorder_qty" inputmode="decimal" value="{{qty .Product.ReorderQty}}">
+          <input class="input" id="p-reorderqty" name="reorder_qty" inputmode="decimal" value="{{qty .Product.ReorderQty}}" placeholder=" ">
           <span class="field__hint">Suggested on purchase orders</span>
         </div>
         {{if .IsNew}}
           <div class="field">
             <label for="p-opening">Opening stock</label>
-            <input class="input" id="p-opening" name="opening_stock" inputmode="decimal" value="0">
+            <input class="input" id="p-opening" name="opening_stock" inputmode="decimal" value="0" placeholder=" ">
             <span class="field__hint">Booked into the stock ledger</span>
           </div>
         {{else}}

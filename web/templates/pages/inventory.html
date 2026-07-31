@@ -151,14 +151,14 @@
         </div>
         <div class="field">
           <label for="a-qty">Quantity</label>
-          <input class="input" id="a-qty" name="qty" inputmode="decimal" value="1" autofocus data-autofocus required>
+          <input class="input" id="a-qty" name="qty" inputmode="decimal" value="1" autofocus data-autofocus required placeholder=" ">
           <span class="field__hint">Corrections accept a negative number</span>
         </div>
         <div class="field">
           <label for="a-cost">Unit cost</label>
           <div class="inputgroup">
             <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
-            <input class="input input--money" id="a-cost" name="unit_cost" inputmode="decimal" value="{{moneyRaw .Product.Cost}}">
+            <input class="input input--money" id="a-cost" name="unit_cost" inputmode="decimal" value="{{moneyRaw .Product.Cost}}" placeholder=" ">
           </div>
         </div>
       </div>

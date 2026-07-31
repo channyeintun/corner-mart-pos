@@ -40,10 +40,10 @@
                 hx-on::after-request="this.reset()">
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
             <div class="formgrid formgrid--tight">
-              <div class="field span-2"><label for="cust-name">Name</label><input class="input" id="cust-name" name="name" required></div>
-              <div class="field"><label for="cust-phone">Phone</label><input class="input" id="cust-phone" name="phone" inputmode="tel"></div>
-              <div class="field"><label for="cust-email">Email</label><input class="input" id="cust-email" name="email" type="email"></div>
-              <div class="field span-2"><label for="cust-notes">Notes</label><input class="input" id="cust-notes" name="notes"></div>
+              <div class="field span-2"><label for="cust-name">Name</label><input class="input" id="cust-name" name="name" required placeholder=" "></div>
+              <div class="field"><label for="cust-phone">Phone</label><input class="input" id="cust-phone" name="phone" inputmode="tel" placeholder=" "></div>
+              <div class="field"><label for="cust-email">Email</label><input class="input" id="cust-email" name="email" type="email" placeholder=" "></div>
+              <div class="field span-2"><label for="cust-notes">Notes</label><input class="input" id="cust-notes" name="notes" placeholder=" "></div>
             </div>
             <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add customer</button>
           </form>

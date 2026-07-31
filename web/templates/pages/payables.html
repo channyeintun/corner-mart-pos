@@ -168,12 +168,12 @@
                 <label for="i-total">Amount</label>
                 <div class="inputgroup">
                   <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
-                  <input class="input input--money" id="i-total" name="total" inputmode="decimal" required>
+                  <input class="input input--money" id="i-total" name="total" inputmode="decimal" required placeholder=" ">
                 </div>
               </div>
-              <div class="field"><label for="i-ref">Their reference</label><input class="input" id="i-ref" name="reference"></div>
-              <div class="field"><label for="i-issued">Issued</label><input class="input" id="i-issued" type="date" name="issued_on" value="{{.Today}}"></div>
-              <div class="field"><label for="i-due">Due</label><input class="input" id="i-due" type="date" name="due_on" value="{{.DueSoon}}"></div>
+              <div class="field"><label for="i-ref">Their reference</label><input class="input" id="i-ref" name="reference" placeholder=" "></div>
+              <div class="field"><label for="i-issued">Issued</label><input class="input" id="i-issued" type="date" name="issued_on" value="{{.Today}}" placeholder=" "></div>
+              <div class="field"><label for="i-due">Due</label><input class="input" id="i-due" type="date" name="due_on" value="{{.DueSoon}}" placeholder=" "></div>
             </div>
             <button class="btn btn--primary" type="submit">Raise invoice</button>
             <p class="tiny faint">For a bill that did not come through a purchase order.</p>
@@ -225,7 +225,7 @@
         <div class="inputgroup">
           <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
           <input class="input input--money input--lg" id="pay-amount" name="amount" inputmode="decimal"
-                 value="{{moneyRaw .Invoice.Outstanding}}" autofocus data-autofocus required>
+                 value="{{moneyRaw .Invoice.Outstanding}}" autofocus data-autofocus required placeholder=" ">
         </div>
       </div>
       <div class="formgrid formgrid--tight">
@@ -235,7 +235,7 @@
             {{range .Methods}}<option value="{{.Code}}">{{.Name}}</option>{{end}}
           </select>
         </div>
-        <div class="field"><label for="pay-date">Date</label><input class="input" id="pay-date" type="date" name="paid_on" value="{{.Today}}"></div>
+        <div class="field"><label for="pay-date">Date</label><input class="input" id="pay-date" type="date" name="paid_on" value="{{.Today}}" placeholder=" "></div>
         <div class="field span-2"><label for="pay-ref">Reference</label><input class="input" id="pay-ref" name="reference" placeholder="Transfer or cheque number"></div>
       </div>
 

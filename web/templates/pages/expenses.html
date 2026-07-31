@@ -33,20 +33,20 @@
                 <label for="e-amount">Amount</label>
                 <div class="inputgroup">
                   <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
-                  <input class="input input--money" id="e-amount" name="amount" inputmode="decimal" required>
+                  <input class="input input--money" id="e-amount" name="amount" inputmode="decimal" required placeholder=" ">
                 </div>
               </div>
               <div class="field">
                 <label for="e-tax">Tax included</label>
                 <div class="inputgroup">
                   <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
-                  <input class="input input--money" id="e-tax" name="tax" inputmode="decimal" value="0.00">
+                  <input class="input input--money" id="e-tax" name="tax" inputmode="decimal" value="0.00" placeholder=" ">
                 </div>
                 <span class="field__hint">Offsets tax collected on sales</span>
               </div>
               <div class="field">
                 <label for="e-date">Date</label>
-                <input class="input" id="e-date" type="date" name="spent_on" value="{{.Today}}">
+                <input class="input" id="e-date" type="date" name="spent_on" value="{{.Today}}" placeholder=" ">
               </div>
               <div class="field">
                 <label for="e-method">Paid by</label>

@@ -575,9 +575,9 @@
                 <option value="equity">Equity</option>
               </select>
             </div>
-            <div class="field span-2"><label for="a-name">Name</label><input class="input" id="a-name" name="name" required></div>
-            <div class="field span-2"><label for="a-desc">Description</label><input class="input" id="a-desc" name="description"></div>
-            <div class="field"><label for="a-sort">Sort order</label><input class="input" id="a-sort" name="sort_order" value="900" inputmode="numeric"></div>
+            <div class="field span-2"><label for="a-name">Name</label><input class="input" id="a-name" name="name" required placeholder=" "></div>
+            <div class="field span-2"><label for="a-desc">Description</label><input class="input" id="a-desc" name="description" placeholder=" "></div>
+            <div class="field"><label for="a-sort">Sort order</label><input class="input" id="a-sort" name="sort_order" value="900" inputmode="numeric" placeholder=" "></div>
           </div>
           <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add account</button>
           <p class="tiny faint">
@@ -639,7 +639,7 @@
           <input type="hidden" name="_csrf" value="{{.CSRF}}">
           <div class="field">
             <label for="p-month">Month</label>
-            <input class="input" id="p-month" type="month" name="month" required>
+            <input class="input" id="p-month" type="month" name="month" required placeholder=" ">
           </div>
           <div class="field">
             <label for="p-notes">Notes</label>

@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 	"time"
@@ -261,6 +262,15 @@ func (s *Server) housekeeping(ctx context.Context) {
 				s.log.Warn("purge sessions", "error", err)
 			}
 		}
+	}
+}
+
+// Go's built-in MIME table has no entry for woff2, and whether the host's
+// mime.types does is not something a single-binary deployment should depend on.
+// A font served as application/octet-stream is refused by the browser.
+func init() {
+	if err := mime.AddExtensionType(".woff2", "font/woff2"); err != nil {
+		panic(err)
 	}
 }
 

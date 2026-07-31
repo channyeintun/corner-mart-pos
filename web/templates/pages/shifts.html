@@ -122,7 +122,7 @@
         <div class="inputgroup">
           <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
           <input class="input input--money input--lg" id="float" name="opening_float"
-                 inputmode="decimal" value="100.00" autofocus data-autofocus>
+                 inputmode="decimal" value="100.00" autofocus data-autofocus placeholder=" ">
         </div>
         <span class="field__hint">The cash already in the drawer before the first sale.</span>
       </div>
@@ -185,7 +185,7 @@
         <div class="inputgroup">
           <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
           <input class="input input--money input--lg" id="counted" name="counted_cash"
-                 inputmode="decimal" value="{{moneyRaw .Shift.ExpectedCash}}" autofocus data-autofocus>
+                 inputmode="decimal" value="{{moneyRaw .Shift.ExpectedCash}}" autofocus data-autofocus placeholder=" ">
         </div>
       </div>
       <div class="field">
