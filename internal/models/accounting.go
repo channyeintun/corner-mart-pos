@@ -26,6 +26,7 @@ const (
 	AcctReceivable     = "1100"
 	AcctInventory      = "1200"
 	AcctPayable        = "2000"
+	AcctGRNI           = "2050"
 	AcctTaxPayable     = "2100"
 	AcctVoucher        = "2200"
 	AcctOwnerCapital   = "3000"

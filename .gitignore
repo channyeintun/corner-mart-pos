@@ -7,3 +7,6 @@
 # Build output
 /pos
 /dist/
+
+# Screenshot capture scratch
+/tmp/

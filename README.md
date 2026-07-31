@@ -1,4 +1,4 @@
-# Corner POS
+# Corner Mart POS
 
 A point-of-sale system for a single convenience store. One binary, one SQLite
 file, no services to run and nothing to configure before the first sale.
@@ -7,64 +7,359 @@ file, no services to run and nothing to configure before the first sale.
 go run ./cmd/pos
 ```
 
-Then open <http://localhost:8080> and sign in with PIN **1234** (or username
-`owner`, password `changeme`). Change both from **Settings → Staff** before the
-shop opens.
+Open <http://localhost:8080> and sign in with PIN **1234** (or username `owner`,
+password `changeme`). Change both from **Settings → Staff** before the shop
+opens.
 
-A fresh database is seeded with a realistic convenience assortment — about 70
-products with barcodes, categories, suppliers, and three weeks of trading — so
-every screen has something to show on the first run. Set `POS_SKIP_SEED=1` to
-start empty, or `POS_SEED_HISTORY=0` for the catalogue without the sales.
+A fresh database seeds itself with a realistic convenience assortment — around
+70 products with barcodes, categories, and suppliers, plus three weeks of
+trading — so every screen has something to show on the first run. Set
+`POS_SKIP_SEED=1` to start empty, or `POS_SEED_HISTORY=0` for the catalogue
+without the sales.
 
-## What it does
+Every screenshot below is of the running application with that seed data.
 
-**At the till**
+---
 
-- Barcode scanning, including pack barcodes that add several units per scan
-- Quick-key grid of pinned favourites, plus type-ahead search by name or SKU
-- Merge-on-rescan basket lines, quantity steppers, per-line price overrides
-- Line and whole-basket discounts, by amount or percentage
-- Open-price keys that prompt for an amount
-- Age-restricted products that stop for an ID check, showing the cut-off date
-- Split payment across cash, card, mobile, and anything else you configure
-- Quick-cash buttons and live change due
-- Hold and recall — park a basket, serve the next customer, pick it back up
-- Print-ready receipts, reprintable from the sales history
-- Loyalty customers attached at the till, earning points automatically
+## Contents
 
-**Cash and staff**
+- [At the till](#at-the-till) · [Cash and shifts](#cash-and-shifts) · [Stock](#stock)
+- [Buying](#buying) · [Sales history](#sales-history) · [Insight](#insight)
+- [Accounting](#accounting) · [Setup](#setup)
+- [How it is built](#how-it-is-built) · [Configuration](#configuration) · [Tests](#tests)
 
-- Shifts with an opening float, paid-in, paid-out, and safe-drop movements
-- Close-down with expected versus counted cash and the over/short variance
-- PIN sign-in for cashiers, password sign-in for managers and admins
-- Three roles: cashier, manager (purchasing, reports, voids), admin (staff,
-  settings)
+---
 
-**Stock**
+## Signing in
 
-- Every unit that moves is written to an inventory ledger you can replay
-- Deliveries, manual corrections, waste write-offs, and physical stock counts
-- Reorder levels with a low-stock badge in the sidebar
-- Purchase orders pre-filled from what has fallen below its reorder level,
-  received in full or in part, refreshing each product's cost from the invoice
+![The sign-in screen: a numeric PIN pad](docs/screenshots/login.png)
 
-**Insight**
+Cashiers sign in with a PIN on a keypad built for a touchscreen — no keyboard,
+no username to remember. It submits as soon as a complete PIN is entered.
+Managers and admins can switch to a username and password instead. The dots
+above the pad show progress without ever displaying the PIN.
 
-- Live dashboard: today against yesterday, hour-by-hour trade, top sellers,
-  what needs reordering
-- Reports by product, category, cashier, payment method, tax rate, inventory
-  valuation, dead stock, waste, and shift reconciliation
-- CSV export of any report
+---
 
-**Accounting**
+## At the till
 
-- Double-entry books that post themselves from the till
-- Chart of accounts, journal, general ledger, trial balance
-- Profit and loss, balance sheet
-- Expenses booked against the chart of accounts
-- Supplier invoices raised automatically when a delivery is received,
-  payments allocated against them, payables aging
-- Monthly period close that locks the books once you have reported them
+![The register: scan box, quick-key grid, and the basket](docs/screenshots/register.png)
+
+The register fills the screen and never scrolls. The scan box is always focused
+— a barcode scanner is just a fast keyboard, so anything typed anywhere lands
+there, and the field takes focus back the moment a dialog closes.
+
+- **Quick keys** for the items with no barcode or that sell constantly: coffee,
+  hot food, the newspaper. Pin any product to this grid from the Products page.
+  The tabs across the top switch to a full category.
+- **Search** by name, SKU, or barcode with `⌘K`, for when a label will not scan.
+- **The basket** merges a rescanned item into its existing line rather than
+  stacking duplicates, so "×3" reads at a glance. Each line has a stepper, and
+  a menu for a price override or a line discount.
+- **Held** in the corner shows parked baskets waiting to be picked back up.
+
+The whole right-hand panel is one server render. A scan, a quantity change, and
+a discount all come back from the same endpoint, and the client pulls the lines,
+the totals, and the badges out of that one response — so they can never show
+different numbers to each other.
+
+### Taking payment
+
+![The payment dialog with quick-cash buttons and change due](docs/screenshots/payment.png)
+
+Quick-cash buttons offer the notes a customer actually hands over — the exact
+amount, then the next round figure up. Change is worked out as you type.
+
+Payment splits across as many tenders as you need: put $30 on the card and the
+rest in cash and both are recorded separately. Only cash can produce change, so
+a card can never be charged more than the amount due — the till refuses it
+rather than quietly overcharging.
+
+### Age-restricted items
+
+![The age check dialog, showing the birth date cut-off](docs/screenshots/age-check.png)
+
+Scanning tobacco or alcohol stops the sale and asks for ID first. The dialog
+shows the minimum age **and the actual date to check against**, so nobody is
+doing arithmetic at the counter with a queue waiting. Refusing the sale leaves
+the basket untouched.
+
+### Holding a sale
+
+![Held sales, ready to be resumed](docs/screenshots/held-sales.png)
+
+Someone has gone back for milk, or their card is not working. Park the basket
+under a label, serve the next customer, and pick it up again — the parked
+basket keeps its items, discounts, and customer.
+
+A basket is a real row in the database rather than something held in the
+browser, so a refresh, a crash, or a second tab never loses a customer's
+shopping.
+
+### Receipts
+
+<img src="docs/screenshots/receipt.png" alt="A printed receipt" width="460">
+
+Print-ready and reprintable from the sales history at any time. The shop name,
+address, tax ID, and footer come from Settings.
+
+---
+
+## Cash and shifts
+
+![The shifts screen: drawer breakdown and history](docs/screenshots/shifts.png)
+
+A shift is a drawer session. It opens with a counted float and closes with a
+counted total, and the difference between what the books expect and what is
+actually in the drawer is recorded as over or short.
+
+- **Paid in / paid out / safe drop** for change from the bank, the window
+  cleaner, or money moved to the safe mid-shift.
+- **Expected in drawer** is derived, never typed: opening float, plus cash
+  taken, less change given, plus cash in, less cash out and cash refunds.
+- Closing books the variance to the accounts, so the ledger's idea of cash
+  agrees with the physical count rather than drifting away from it.
+
+The badge in the top bar shows the open shift and what the drawer should hold,
+from anywhere in the app.
+
+---
+
+## Stock
+
+![The inventory screen: valuation and stock levels](docs/screenshots/inventory.png)
+
+Everything on the shelves, valued at what it cost. The four figures at the top
+are the ones worth knowing: what the stock is worth, what it would fetch at
+retail, and how much of it is running out or already gone.
+
+Nothing writes a stock level directly. Every unit that moves is appended to a
+movement ledger, and replaying that ledger for a product always lands on the
+number it is currently carrying. If the two ever part company, the accounting
+health sweep names the product.
+
+### Adjusting stock
+
+![The stock adjustment dialog](docs/screenshots/stock-adjust.png)
+
+Three things happen to stock outside of selling it, and each is recorded for
+what it is rather than lumped into one "correction":
+
+- **A delivery** that arrived without a purchase order.
+- **Waste** — spoilage, breakage, out-of-date sandwiches. Always a reduction,
+  however it is typed, and booked to its own account so the cost of throwing
+  things away is visible.
+- **A physical count**, entered as the number actually on the shelf. The
+  difference is worked out and written to the ledger.
+
+### Product detail
+
+![A product with its pack barcodes and movement history](docs/screenshots/product-detail.png)
+
+Price, cost, margin, and stock value, then every movement that got it there.
+
+**Pack barcodes** are the useful part: a six-pack usually scans differently from
+a single can. Map that code here with the number of units it represents and one
+scan adds six.
+
+### The catalogue
+
+![The products list with margins and stock badges](docs/screenshots/products.png)
+
+Filter by category, supplier, or stock state, and sort by margin to see what is
+actually worth shelf space. The star pins a product to the register's quick-key
+grid. Products that have ever been sold are archived rather than deleted, so
+history stays intact.
+
+Each product carries its barcode, cost, price, tax rate, reorder level, whether
+it is age restricted, and whether it prompts for a price at the till.
+
+---
+
+## Buying
+
+![Purchasing: reorder suggestions and purchase orders](docs/screenshots/purchasing.png)
+
+The top of the page is the shopping list: everything at or below its reorder
+level, with a suggested quantity and what it will cost. Raising an order
+pre-fills from it, grouped by supplier.
+
+Receiving a delivery is where several things happen at once:
+
+- Stock goes onto the shelves.
+- Each product's cost price is refreshed from what was actually invoiced.
+- A supplier invoice is raised with payment terms.
+- The books are posted: inventory up, payables up.
+
+Deliveries can be received in part. Order 24 and take 10, and the order stays
+open showing 14 outstanding, ready for the rest.
+
+---
+
+## Sales history
+
+![Sales history with totals and filters](docs/screenshots/sales.png)
+
+Every transaction, searchable by receipt number, product, or customer, and
+filterable by period, status, and cashier. The four figures at the top are for
+the window you are looking at, not just the page.
+
+### Refunds and voids
+
+![The refund dialog with per-line quantities](docs/screenshots/refund.png)
+
+A refund is per line and per unit — one of the two cans came back, not the whole
+basket. What can still be refunded is worked out from what has already gone
+back, so a line can never be refunded twice.
+
+Choose where the money goes back to, whether the goods return to stock, and why.
+A **void** is the other tool: it reverses a whole sale and returns everything,
+and is restricted to managers.
+
+Neither one erases anything. The original sale stays exactly as it was and the
+correction is recorded against it.
+
+---
+
+## Insight
+
+![The dashboard](docs/screenshots/dashboard.png)
+
+Today against yesterday, hour by hour, so the morning rush and the evening one
+are visible as shapes rather than numbers. Below that: what has been selling
+this week, which categories are carrying the shop, what needs reordering, and
+the last few transactions. It refreshes itself, so it can be left open on a
+back-office screen.
+
+### Reports
+
+![The reports overview](docs/screenshots/reports.png)
+
+Revenue over time with the breakdowns underneath — top products, categories,
+and how people paid. Every report takes the same period picker and exports to
+CSV.
+
+![Sales broken down by product](docs/screenshots/reports-products.png)
+
+Nine reports in all: by product, category, cashier, and payment method; tax
+collected per rate; inventory valuation, dead stock, and waste; and shift
+reconciliation.
+
+---
+
+## Accounting
+
+The books post themselves. Every sale, refund, delivery, write-off, expense,
+and drawer movement writes a balanced journal entry in the same database
+transaction as the operation itself — so the till and the books cannot end up
+disagreeing about whether something happened.
+
+![The accounting summary with the ledger health sweep](docs/screenshots/accounting-summary.png)
+
+The summary is the page to look at once a week. Revenue, gross and net profit,
+and what is owed to suppliers — then **ledger health**, which re-checks the
+whole thing every time the page is opened: debits against credits, every entry
+individually, the accounting equation, and stock against its movements.
+
+The stock valuation note underneath is deliberately *not* a failure. The shelves
+are valued at what a product costs today while the ledger carries what it cost
+when it was bought; a supplier raising their price revalues the shelf but must
+not rewrite history. The two figures are shown side by side with that
+explanation rather than raising a false alarm.
+
+### Profit and loss
+
+![The profit and loss statement](docs/screenshots/accounting-pl.png)
+
+Revenue, cost of sales, gross profit, running costs, net profit — each line
+built from the accounts underneath it, with the margin alongside.
+
+Discounts are kept visible rather than netted away. Revenue is booked at full
+price and what was given away sits against it, so "how much did we discount this
+month" is a number you can actually read.
+
+### Balance sheet
+
+![The balance sheet](docs/screenshots/accounting-balance.png)
+
+What the shop owns against what it owes and what the owner has in it. Profit
+that has not been moved into equity is shown separately as retained profit,
+which is what lets the equation hold without a year-end closing entry.
+
+The check at the bottom is real: assets equal liabilities plus equity plus
+retained profit, to the cent, or it says how far out it is.
+
+### Trial balance
+
+![The trial balance](docs/screenshots/accounting-trial.png)
+
+Every account with its debits, credits, and balance, and the totals that must
+agree. Clicking a row opens its general ledger — every movement on that account
+with a running balance.
+
+### The journal
+
+![The journal, showing each entry's lines](docs/screenshots/accounting-journal.png)
+
+Every entry with the lines that make it up, filterable by what caused it, by
+account, or by text. Each one traces back to the sale or delivery behind it, and
+carries both when it happened and when it was written down.
+
+Nothing here can be edited or deleted — the database itself refuses. A void
+posts a linked reversing entry, marked as such, so the history shows both what
+happened and that it was undone.
+
+### Expenses
+
+![The expenses screen](docs/screenshots/expenses.png)
+
+Rent, wages, utilities, supplies, card fees — booked against the chart of
+accounts and posted straight to the books. Tax paid on a purchase is recorded
+separately so it offsets tax collected on sales.
+
+Paying on account instead of in cash adds it to what the shop owes rather than
+taking it out of the safe.
+
+### Payables
+
+![Payables with aging by supplier](docs/screenshots/payables.png)
+
+What is owed and how overdue it is, bucketed the way an accountant expects.
+Invoices are raised automatically when a delivery is received, and payments are
+allocated against them — in full or in part.
+
+The accounts payable balance in the ledger ties to this list exactly. Stock
+booked in by hand without an invoice waits in a separate *goods received not
+invoiced* account instead of muddying it.
+
+---
+
+## Setup
+
+![Customers and loyalty](docs/screenshots/customers.png)
+
+Loyalty is optional. Attach a regular at the till and points accrue on checkout
+at a rate you set; the list shows visits and spend so you know who they are.
+
+![Settings](docs/screenshots/settings.png)
+
+Shop details, currency, receipt text, tax rates, and payment methods. Two
+switches matter more than the rest:
+
+- **Prices include tax** — turn it on where shelf prices are tax-inclusive and
+  tax is extracted from the total rather than added on top. Every calculation
+  in the app follows it.
+- **Require an open shift** — keeps the cash drawer reconcilable by refusing
+  payments until someone has counted the float.
+
+![Staff and roles](docs/screenshots/staff.png)
+
+Three roles. **Cashiers** get the register, sales, inventory, and customers.
+**Managers** add purchasing, reports, accounting, and voids. **Admins** manage
+staff, settings, and the chart of accounts. The last active admin cannot be
+disabled.
+
+---
 
 ## How it is built
 
@@ -87,9 +382,8 @@ including at the edges:
 
 - **Parsing reads the digits directly**, not via `ParseFloat`. `"1.005"` is
   really `1.00499999999999989` as a double and would round *down* to 1.00; read
-  as digits it correctly becomes 1.01. Anything that is not an amount is
-  refused rather than read as zero, so a typo can never quietly become a free
-  item.
+  as digits it correctly becomes 1.01. Anything that is not an amount is refused
+  rather than read as zero, so a typo can never quietly become a free item.
 - **Percentages and tax are integer arithmetic.** A rate is basis points, and
   extracting tax from a tax-inclusive price is `gross × bp / (10000 + bp)` —
   computed exactly, rounded once at the end.
@@ -122,45 +416,23 @@ Connections now open with `_txlock=immediate`, taking the write lock up front,
 so concurrent tills queue for a few milliseconds instead of seeing "database is
 locked".
 
-### Stock
-
-Nothing changes `products.stock_qty` directly. Every movement goes through
-`applyStock`, which updates the balance and appends a row to `stock_movements`
-carrying the resulting balance. Replaying the ledger for a product always lands
-on the number the product is currently carrying, which is also a test.
-
 ### The books
-
-Every shop operation posts a balanced journal entry in the same database
-transaction as the operation itself, so the books and the till cannot end up
-disagreeing about whether something happened. A sale debits the tender accounts
-and cost of sales, credits revenue, tax, and inventory; receiving a delivery
-debits inventory and credits payables; waste, counts, drawer movements, and the
-variance found at shift close all have their own rules.
 
 Four properties make the ledger worth trusting:
 
 - **No balance is stored.** Every figure in every report is summed from the
-  journal lines. There is no cached total that can quietly diverge from what
-  actually happened.
+  journal lines. There is no cached total that can quietly diverge.
 - **Postings are immutable by construction.** SQLite triggers refuse `UPDATE`
-  and `DELETE` on entries and lines, whatever the application tries. Voiding a
-  sale does not erase its entry — it posts a linked reversing one, so the
-  history still shows what happened and that it was undone.
-- **An entry must balance to be written at all**, and must move money between
-  at least two accounts. Minting money is a rejected insert, not a logic bug
-  found later.
+  and `DELETE` on entries and lines, whatever the application tries.
+- **An entry must balance to be written at all**, and must move money between at
+  least two accounts. Minting money is a rejected insert, not a logic bug found
+  later.
 - **Value time and booking time are separate.** A correction or a backfilled
   entry still lands in the period it economically belongs to.
 
 Closing a month locks it: nothing can be posted into it afterwards, including a
-backdated correction, because it has already been reported to the outside
-world. Corrections go into the current month, linked to what they fix.
-
-**Accounting → Summary** runs a sweep every time you open it: debits against
-credits, every entry individually, orphan lines, and the accounting equation.
-Structure prevents most mistakes and the posting rules prevent the rest, but
-only a periodic sweep catches a bug that already shipped.
+backdated correction, because it has already been reported to the outside world.
+Corrections go into the current month, linked to what they fix.
 
 If you turn accounting on with trading already in the system, the ledger is
 backfilled once from the records you already have — stock movements, sales,
@@ -169,13 +441,13 @@ refunds — each posted at the date it actually happened.
 ### The cart
 
 A basket is a `sales` row with status `held`. The one with an empty `hold_label`
-is the cashier's active basket; the rest are parked transactions. That means a
-refresh, a crash, or a second browser tab never loses a customer's shopping, and
-hold/recall falls out of the same mechanism.
+is the cashier's active basket; the rest are parked transactions. A refresh, a
+crash, or a second browser tab never loses a customer's shopping, and hold and
+recall fall out of the same mechanism.
 
 ### htmx
 
-The shell — sidebar, topbar, scroll container — is rendered once. Navigation is
+The shell — sidebar, top bar, scroll container — is rendered once. Navigation is
 `hx-boost`ed and swaps only `#page`, with the sidebar refreshed out of band, so
 the shell DOM (and its scroll position) is never rebuilt.
 
@@ -192,6 +464,8 @@ share one server code path and land atomically.
 
 Everything works without JavaScript beyond htmx itself: forms post normally,
 pages render in full, and the app degrades to a plain server-rendered site.
+
+---
 
 ## Configuration
 
@@ -253,3 +527,22 @@ refuses backdated posting; and that after every operation — sale, discount,
 split tender, refund, void, waste, count, goods receipt, supplier payment,
 expense, shift variance — the books still balance and the accounting equation
 still holds.
+
+The concurrency tests are worth running with the race detector:
+
+```bash
+go test ./... -race
+```
+
+## Regenerating the screenshots
+
+The images above are captured from the running app rather than edited by hand:
+
+```bash
+go run ./cmd/pos &                                     # start the app
+chrome --headless=new --remote-debugging-port=9222     # any Chromium build
+node docs/capture.mjs "<pos_session cookie>"
+```
+
+[docs/capture.mjs](docs/capture.mjs) drives Chrome over the DevTools protocol —
+same viewport, same theme, same data every time.

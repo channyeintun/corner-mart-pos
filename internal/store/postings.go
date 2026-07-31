@@ -220,8 +220,11 @@ func (s *Store) postStockValue(ctx context.Context, tx *sql.Tx, kind string, val
 		if refType == "opening" {
 			counter, sourceType = models.AcctOwnerCapital, models.SourceOpening
 		} else {
-			// Stock arriving without a purchase order is still owed to someone.
-			counter, sourceType = models.AcctPayable, models.SourceGoodsReceipt
+			// Stock booked in by hand is owed to someone, but there is no
+			// invoice behind it yet. Crediting payables here would make that
+			// account disagree with the invoices it is supposed to summarise,
+			// so it waits in goods-received-not-invoiced until one arrives.
+			counter, sourceType = models.AcctGRNI, models.SourceGoodsReceipt
 		}
 	default:
 		counter, sourceType = models.AcctStockAdjust, models.SourceStockAdjust
