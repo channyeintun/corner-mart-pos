@@ -16,7 +16,7 @@ import (
 func funcs() template.FuncMap {
 	return template.FuncMap{
 		"money":     formatMoney,
-		"moneyRaw":  func(a money.Amount) string { return strconv.FormatFloat(a.Float(), 'f', 2, 64) },
+		"moneyRaw":  func(a money.Amount) string { return a.Plain() },
 		"cents":     func(a money.Amount) int64 { return int64(a) },
 		"signed":    formatSignedMoney,
 		"qty":       formatQty,
@@ -40,6 +40,7 @@ func funcs() template.FuncMap {
 		"add":   func(a, b int) int { return a + b },
 		"sub":   func(a, b int) int { return a - b },
 		"addf":  func(a, b float64) float64 { return a + b },
+		"mulf":  func(a, b float64) float64 { return a * b },
 		"seq":   seq,
 		"until": func(n int) []int { return seq(0, n-1) },
 

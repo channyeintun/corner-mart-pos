@@ -81,14 +81,46 @@ file you can copy to the counter machine.
 
 ### Money
 
-Every amount is an `int64` count of cents. Floating point never touches a price,
-a total, or a tax figure. Rounding happens in exactly one place — `recalc` in
+Every amount is an `int64` count of cents, and every money column in the schema
+is an INTEGER. Floating point never touches a price, a total, or a tax figure —
+including at the edges:
+
+- **Parsing reads the digits directly**, not via `ParseFloat`. `"1.005"` is
+  really `1.00499999999999989` as a double and would round *down* to 1.00; read
+  as digits it correctly becomes 1.01. Anything that is not an amount is
+  refused rather than read as zero, so a typo can never quietly become a free
+  item.
+- **Percentages and tax are integer arithmetic.** A rate is basis points, and
+  extracting tax from a tax-inclusive price is `gross × bp / (10000 + bp)` —
+  computed exactly, rounded once at the end.
+- **Whole quantities never touch a float at all.** Quantity is the one place a
+  float is legitimate, because 0.35 kg of loose goods is a measurement; the
+  product is rounded back to whole cents at that single boundary.
+
+Rounding otherwise happens in exactly one place — `recalc` in
 [internal/store/sales.go](internal/store/sales.go) — which recomputes a sale
 from its lines and is the only writer of any derived amount.
 
 A basket discount is spread across the lines in proportion to their value, with
 the last line absorbing the rounding remainder, so the line totals always add up
 to the basket total exactly. There is a test for it.
+
+### Concurrency
+
+Two tills, or one cashier double-clicking Pay, must not ring a sale twice. There
+are no idempotency keys; the barrier is the state the operation is about to
+change — a basket must still be *held* to be checked out, a line must still have
+unrefunded units, an invoice must still have a balance outstanding. That only
+works if the check and the write are one atomic step, so there are tests that
+fire a dozen concurrent attempts at each and assert exactly one lands.
+
+Writing those tests found a real bug. SQLite's default `BEGIN` is *deferred*:
+the transaction starts as a reader and takes the write lock on its first write.
+If two upgrade at once, one fails immediately with `SQLITE_BUSY` and
+`busy_timeout` does **not** apply, because SQLite cannot safely make it wait.
+Connections now open with `_txlock=immediate`, taking the write lock up front,
+so concurrent tills queue for a few milliseconds instead of seeing "database is
+locked".
 
 ### Stock
 

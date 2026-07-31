@@ -27,7 +27,16 @@ type DB struct {
 // Open connects to the SQLite file at path, applies runtime pragmas, and runs
 // any pending migrations.
 func Open(ctx context.Context, path string) (*DB, error) {
-	dsn := path + "?_pragma=busy_timeout(5000)" +
+	// _txlock=immediate is the important one. SQLite's default BEGIN is
+	// deferred: the transaction starts as a reader and grabs the write lock on
+	// its first write. If two of them try to upgrade at once, one fails
+	// instantly with SQLITE_BUSY and busy_timeout does *not* apply — SQLite
+	// cannot make it wait, because it may already have read data the other
+	// transaction is about to change. Taking the write lock up front means two
+	// tills ringing up at the same moment queue behind each other for a few
+	// milliseconds instead of one of them seeing "database is locked".
+	dsn := path + "?_txlock=immediate" +
+		"&_pragma=busy_timeout(10000)" +
 		"&_pragma=journal_mode(WAL)" +
 		"&_pragma=synchronous(NORMAL)" +
 		"&_pragma=foreign_keys(1)" +

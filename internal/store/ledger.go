@@ -686,6 +686,21 @@ type LedgerHealth struct {
 	// is reported for information and is deliberately not an invariant.
 	StockAtCost   money.Amount
 	StockInLedger money.Amount
+
+	// products.stock_qty is a cached balance: the truth is the movement ledger,
+	// and the column exists so the register does not have to sum it on every
+	// scan. DriftingProducts names the products where the two have parted
+	// company, which is the only way a cache like that gets caught in the wild.
+	DriftingProducts []StockDrift
+}
+
+// StockDrift is a product whose stored quantity disagrees with its movements.
+type StockDrift struct {
+	ProductID int64
+	Name      string
+	SKU       string
+	Stored    float64
+	Ledger    float64
 }
 
 // OK reports whether every invariant holds.
@@ -693,7 +708,8 @@ func (h LedgerHealth) OK() bool {
 	return h.TotalDebits == h.TotalCredits &&
 		len(h.UnbalancedIDs) == 0 &&
 		h.OrphanLines == 0 &&
-		h.EquationGap == 0
+		h.EquationGap == 0 &&
+		len(h.DriftingProducts) == 0
 }
 
 // StockGap returns the difference between the two stock valuations.
@@ -771,5 +787,27 @@ func (s *Store) CheckLedger(ctx context.Context) (LedgerHealth, error) {
 	h.StockAtCost = money.Amount(stockValue)
 	h.StockInLedger = money.Amount(ledgerValue)
 
-	return h, nil
+	// Every product whose cached quantity has parted company with the sum of
+	// its movements. A tolerance of a thousandth absorbs float representation
+	// of weighed quantities without hiding a real discrepancy.
+	driftRows, err := s.db.QueryContext(ctx, `
+		SELECT p.id, p.name, p.sku, p.stock_qty,
+		       COALESCE((SELECT SUM(m.qty_delta) FROM stock_movements m WHERE m.product_id = p.id), 0)
+		FROM products p
+		WHERE p.track_stock = 1
+		  AND ABS(p.stock_qty - COALESCE((SELECT SUM(m.qty_delta) FROM stock_movements m
+		                                  WHERE m.product_id = p.id), 0)) > 0.001
+		ORDER BY p.name LIMIT 20`)
+	if err != nil {
+		return h, wrap("find stock drift", err)
+	}
+	defer driftRows.Close()
+	for driftRows.Next() {
+		var d StockDrift
+		if err := driftRows.Scan(&d.ProductID, &d.Name, &d.SKU, &d.Stored, &d.Ledger); err != nil {
+			return h, wrap("scan stock drift", err)
+		}
+		h.DriftingProducts = append(h.DriftingProducts, d)
+	}
+	return h, wrap("iterate stock drift", driftRows.Err())
 }

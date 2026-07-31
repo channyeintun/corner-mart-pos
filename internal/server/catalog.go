@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
@@ -476,5 +475,5 @@ func priceHint(cost money.Amount, marginPct float64) string {
 		return ""
 	}
 	price := money.Amount(float64(cost) / (1 - marginPct/100))
-	return strconv.FormatFloat(price.Float(), 'f', 2, 64)
+	return price.Plain()
 }

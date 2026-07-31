@@ -164,3 +164,135 @@ func TestRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestParseIsExactWhereFloatIsNot(t *testing.T) {
+	// Each of these is a decimal that has no exact binary representation. Going
+	// through float64 rounds the wrong way on the ones marked; reading the
+	// digits directly does not.
+	cases := []struct {
+		in   string
+		want Amount
+	}{
+		{"1.005", 101}, // float64 holds 1.00499999999999989 -> would give 100
+		{"1.015", 102}, // 1.0149999999999999 -> would give 101
+		{"2.675", 268}, // the classic float rounding example
+		{"8.615", 862},
+		{"1.115", 112},
+		{"0.145", 15},
+		{"1234567.005", 123456701},
+		{"0.001", 0},
+		{"0.009", 1},
+		{"99.995", 10000},
+	}
+	for _, c := range cases {
+		got, err := Parse(c.in)
+		if err != nil {
+			t.Errorf("Parse(%q): %v", c.in, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("Parse(%q) = %d, want %d", c.in, got, c.want)
+		}
+	}
+}
+
+func TestParseRejectsRatherThanGuessing(t *testing.T) {
+	// Anything that is not an amount must be refused. Reading it as zero would
+	// silently turn a typo into a free item.
+	for _, bad := range []string{
+		"abc", "1.2.3", "--5", "12x", "x12", "1,2a3", "1e5", "NaN", "Inf",
+		"..", "-", "+", "1..2", "1 2",
+	} {
+		if got, err := Parse(bad); err == nil {
+			t.Errorf("Parse(%q) = %d, should have been refused", bad, got)
+		}
+	}
+
+	// Formatting that people really do type is still accepted.
+	for _, ok := range []string{"1,234.50", "$12", "£9.99", "  3.50  ", "1'234.50"} {
+		if _, err := Parse(ok); err != nil {
+			t.Errorf("Parse(%q) should have been accepted: %v", ok, err)
+		}
+	}
+
+	// An amount too large for the representation is refused, never wrapped.
+	if _, err := Parse("99999999999999999999"); err == nil {
+		t.Error("an overlarge amount should be refused rather than wrapping")
+	}
+}
+
+func TestPctAndTaxAreExact(t *testing.T) {
+	// A tax figure must not depend on how a binary float happened to land.
+	cases := []struct {
+		gross Amount
+		bp    int64
+		excl  Amount // tax added on top
+		incl  Amount // tax already inside
+	}{
+		{100, 825, 8, 8},
+		{199, 825, 16, 15},
+		{1000, 2000, 200, 167},
+		{2500, 750, 188, 174},
+		{333, 1750, 58, 50},
+		{1, 10000, 1, 1},
+	}
+	for _, c := range cases {
+		if got := c.gross.Pct(c.bp); got != c.excl {
+			t.Errorf("%d.Pct(%d) = %d, want %d", c.gross, c.bp, got, c.excl)
+		}
+		if got := c.gross.TaxOnInclusive(c.bp); got != c.incl {
+			t.Errorf("%d.TaxOnInclusive(%d) = %d, want %d", c.gross, c.bp, got, c.incl)
+		}
+	}
+
+	// Extracting inclusive tax and adding it back must land where it started:
+	// the net plus its tax is the gross, with no cent invented or lost.
+	for gross := Amount(1); gross < 5000; gross++ {
+		for _, bp := range []int64{0, 400, 825, 1750, 2000} {
+			tax := gross.TaxOnInclusive(bp)
+			net := gross - tax
+			if tax < 0 || tax >= gross && gross > 0 && bp > 0 && tax != gross {
+				t.Fatalf("tax %d extracted from %d at %d bp is not inside it", tax, gross, bp)
+			}
+			if net+tax != gross {
+				t.Fatalf("net %d plus tax %d is not the gross %d", net, tax, gross)
+			}
+		}
+	}
+}
+
+func TestMulKeepsWholeQuantitiesExact(t *testing.T) {
+	// The overwhelmingly common case — a whole number of units — never touches
+	// a float at all.
+	for _, price := range []Amount{1, 7, 99, 199, 333, 1099, 999999} {
+		for qty := 1; qty <= 25; qty++ {
+			want := price * Amount(qty)
+			if got := price.Mul(float64(qty)); got != want {
+				t.Errorf("%d x %d = %d, want %d", price, qty, got, want)
+			}
+		}
+	}
+	// Weighed goods still work.
+	if got := Amount(199).Mul(0.5); got != 100 {
+		t.Errorf("199 x 0.5 = %d, want 100", got)
+	}
+	if got := Amount(450).Mul(0.35); got != 158 {
+		t.Errorf("450 x 0.35 = %d, want 158", got)
+	}
+}
+
+func TestRateParsingIsExact(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want int64
+	}{{"8.25", 825}, {"7.5", 750}, {"0.005", 1}, {"19.995", 2000}, {"100", 10000}} {
+		got, err := ParseRate(c.in)
+		if err != nil {
+			t.Errorf("ParseRate(%q): %v", c.in, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("ParseRate(%q) = %d, want %d", c.in, got, c.want)
+		}
+	}
+}

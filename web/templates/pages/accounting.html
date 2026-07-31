@@ -129,7 +129,34 @@
         <span>Accounting equation</span>
         <strong>{{if eq (cents .Health.EquationGap) 0}}Holds{{else}}Off by {{money .Health.EquationGap}}{{end}}</strong>
       </div>
+      <div class="cashcell" data-tone="{{if .Health.DriftingProducts}}short{{else}}over{{end}}">
+        <span>Stock matches its movements</span>
+        <strong>{{if .Health.DriftingProducts}}{{len .Health.DriftingProducts}} adrift{{else}}Yes{{end}}</strong>
+      </div>
     </div>
+
+    {{if .Health.DriftingProducts}}
+      <p class="small mt-3">
+        These products carry a quantity that no longer agrees with the sum of their movements.
+        The movements are the truth; the column on the product is a cache so the register does not
+        have to add them up on every scan. Recount the shelf to put them back in step.
+      </p>
+      <div class="tablewrap mt-2">
+        <table class="table">
+          <thead><tr><th>Product</th><th class="num">On the product</th><th class="num">In the movements</th><th class="num">Adrift by</th></tr></thead>
+          <tbody>
+            {{range .Health.DriftingProducts}}
+              <tr>
+                <td><a href="/products/{{.ProductID}}" preload>{{.Name}}</a><div class="tiny faint">{{.SKU}}</div></td>
+                <td class="num">{{qty .Stored}}</td>
+                <td class="num">{{qty .Ledger}}</td>
+                <td class="num money--neg">{{qty (addf .Stored (mulf .Ledger -1))}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{end}}
     {{if .Health.UnbalancedIDs}}
       <p class="small mt-3" style="color: var(--danger)">
         Unbalanced: {{range $i, $e := .Health.UnbalancedIDs}}{{if $i}}, {{end}}{{$e}}{{end}}
