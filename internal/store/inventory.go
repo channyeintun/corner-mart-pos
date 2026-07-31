@@ -66,14 +66,53 @@ func applyStock(ctx context.Context, tx *sql.Tx, c StockChange) error {
 	return wrap("record stock movement", err)
 }
 
-// AdjustStock applies a manual correction, waste write-off, or stock count.
+// AdjustStock applies a manual correction, waste write-off, or stock count,
+// and books the change in value against the reason for it.
 func (s *Store) AdjustStock(ctx context.Context, c StockChange) error {
 	if c.QtyDelta == 0 {
 		return fmt.Errorf("adjust stock: %w: quantity cannot be zero", ErrConflict)
 	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
-		return applyStock(ctx, tx, c)
+		if err := applyStock(ctx, tx, c); err != nil {
+			return err
+		}
+		return s.postStockChange(ctx, tx, c)
 	})
+}
+
+// postStockChange books the value of a stock movement, once the movement
+// itself has been recorded. Sales, refunds, and voids are excluded because
+// their inventory leg is already part of the sale's own entry.
+func (s *Store) postStockChange(ctx context.Context, tx *sql.Tx, c StockChange) error {
+	switch c.Kind {
+	case models.MoveSale, models.MoveRefund, models.MoveVoid:
+		return nil
+	}
+
+	var track int
+	var cost int64
+	err := tx.QueryRowContext(ctx,
+		`SELECT track_stock, cost_cents FROM products WHERE id = ?`, c.ProductID).Scan(&track, &cost)
+	if err != nil {
+		return wrap("load product to post stock", err)
+	}
+	if track == 0 {
+		return nil // untracked stock carries no value on the balance sheet
+	}
+
+	unitCost := c.UnitCost
+	if unitCost == 0 {
+		unitCost = money.Amount(cost)
+	}
+	at := time.Now()
+	if c.At != nil {
+		at = *c.At
+	}
+	memo := c.Note
+	if memo == "" {
+		memo = "Stock " + c.Kind
+	}
+	return s.postStockValue(ctx, tx, c.Kind, unitCost.Mul(c.QtyDelta), at, memo, c.RefType, c.RefID, c.UserID)
 }
 
 // CountStock sets an absolute on-hand figure from a physical count and records
@@ -90,14 +129,18 @@ func (s *Store) CountStock(ctx context.Context, productID int64, counted float64
 		if delta == 0 {
 			return nil
 		}
-		return applyStock(ctx, tx, StockChange{
+		change := StockChange{
 			ProductID: productID,
 			Kind:      models.MoveCount,
 			QtyDelta:  delta,
 			RefType:   "count",
 			Note:      note,
 			UserID:    userID,
-		})
+		}
+		if err := applyStock(ctx, tx, change); err != nil {
+			return err
+		}
+		return s.postStockChange(ctx, tx, change)
 	})
 	return delta, err
 }
@@ -356,6 +399,7 @@ func (s *Store) ReceivePurchaseOrder(ctx context.Context, poID, userID int64, li
 		}
 
 		received := false
+		var receivedValue money.Amount
 		for _, l := range lines {
 			if l.Qty <= 0 {
 				continue
@@ -413,6 +457,7 @@ func (s *Store) ReceivePurchaseOrder(ctx context.Context, poID, userID int64, li
 				return err
 			}
 			received = true
+			receivedValue += cost.Mul(l.Qty)
 		}
 
 		if !received {
@@ -429,13 +474,28 @@ func (s *Store) ReceivePurchaseOrder(ctx context.Context, poID, userID int64, li
 		if outstanding == 0 {
 			newStatus, receivedAt = "received", nowString()
 		}
-		_, err := tx.ExecContext(ctx, `
+		if _, err := tx.ExecContext(ctx, `
 			UPDATE purchase_orders
 			SET status = ?, received_at = ?,
 			    total_cents = (SELECT COALESCE(SUM(CAST(ROUND(qty_ordered * unit_cost_cents) AS INTEGER)), 0)
 			                   FROM purchase_order_items WHERE po_id = ?)
-			WHERE id = ?`, newStatus, receivedAt, poID, poID)
-		return wrap("update purchase order status", err)
+			WHERE id = ?`, newStatus, receivedAt, poID, poID); err != nil {
+			return wrap("update purchase order status", err)
+		}
+
+		// Goods arriving create a debt: an invoice to pay and a matching
+		// posting, so the shelves and the payables agree.
+		var supplierID int64
+		if err := tx.QueryRowContext(ctx,
+			`SELECT supplier_id FROM purchase_orders WHERE id = ?`, poID).Scan(&supplierID); err != nil {
+			return wrap("load purchase order supplier", err)
+		}
+		invoiceID, err := s.raiseSupplierInvoice(ctx, tx, supplierID, poID, receivedValue, poNo)
+		if err != nil {
+			return err
+		}
+		return s.postGoodsReceipt(ctx, tx, poID, invoiceID, receivedValue, time.Now(),
+			"Goods received on "+poNo, userID)
 	})
 }
 

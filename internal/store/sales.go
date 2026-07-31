@@ -752,6 +752,12 @@ func (s *Store) Checkout(ctx context.Context, cartID, userID, shiftID int64, ten
 		}
 
 		saleID = cartID
+
+		// The books are written in the same transaction as the sale, so they
+		// cannot end up disagreeing about whether it happened.
+		if err := s.postSale(ctx, tx, cartID, userID); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -920,10 +926,16 @@ func (s *Store) VoidSale(ctx context.Context, saleID, userID int64, reason strin
 			}
 		}
 
-		_, err = tx.ExecContext(ctx,
+		if _, err := tx.ExecContext(ctx,
 			`UPDATE sales SET status = 'voided', voided_at = ?, voided_by = ?, void_reason = ? WHERE id = ?`,
-			nowString(), userID, reason, saleID)
-		return wrap("void sale", err)
+			nowString(), userID, reason, saleID); err != nil {
+			return wrap("void sale", err)
+		}
+
+		// The sale's posting is not deleted — it is reversed by a linked
+		// compensating entry, so the history still shows what happened.
+		return s.ReverseBySource(ctx, tx, models.SourceSale, saleID, time.Now(),
+			"Void of "+receiptNo+": "+reason, userID)
 	})
 }
 
@@ -953,7 +965,9 @@ func (s *Store) RefundSale(ctx context.Context, saleID, userID, shiftID int64, l
 			return fmt.Errorf("refund: %w: this sale is %s", ErrConflict, status)
 		}
 
-		var refundTotal money.Amount
+		// The tax and cost inside the refund are tracked alongside its value,
+		// so the reversing posting can put each part back where it came from.
+		var refundTotal, refundTax, refundCost money.Amount
 		type applied struct {
 			itemID    int64
 			productID int64
@@ -994,6 +1008,10 @@ func (s *Store) RefundSale(ctx context.Context, saleID, userID, shiftID int64, l
 			perUnit := float64(lineTotal+refundTaxPart(lineTax, s.taxInclusive(ctx))) / qty
 			amount := money.Amount(math.Round(perUnit * l.Qty))
 			refundTotal += amount
+			refundTax += money.Amount(math.Round(float64(lineTax) / qty * l.Qty))
+			if restock {
+				refundCost += money.Amount(cost).Mul(l.Qty)
+			}
 
 			toApply = append(toApply, applied{
 				itemID:    l.SaleItemID,
@@ -1009,13 +1027,23 @@ func (s *Store) RefundSale(ctx context.Context, saleID, userID, shiftID int64, l
 			return fmt.Errorf("refund: %w: choose at least one item to refund", ErrConflict)
 		}
 		if int64(refundTotal)+refunded > total {
-			refundTotal = money.Amount(total - refunded)
+			capped := money.Amount(total - refunded)
+			if refundTotal > 0 {
+				// Keep the tax share proportional to the amount actually given back.
+				refundTax = money.Amount(math.Round(float64(refundTax) * float64(capped) / float64(refundTotal)))
+			}
+			refundTotal = capped
+		}
+		if refundTax > refundTotal {
+			refundTax = refundTotal
 		}
 
 		res, err := tx.ExecContext(ctx, `
-			INSERT INTO refunds (sale_id, shift_id, user_id, total_cents, method, reason, restock, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			saleID, idArg(shiftID), userID, int64(refundTotal), method, reason, boolInt(restock), nowString())
+			INSERT INTO refunds (sale_id, shift_id, user_id, total_cents, tax_cents, cost_cents,
+				method, reason, restock, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			saleID, idArg(shiftID), userID, int64(refundTotal), int64(refundTax), int64(refundCost),
+			method, reason, boolInt(restock), nowString())
 		if err != nil {
 			return wrap("create refund", err)
 		}
@@ -1057,7 +1085,7 @@ func (s *Store) RefundSale(ctx context.Context, saleID, userID, shiftID int64, l
 			`UPDATE sales SET refunded_cents = ?, status = ? WHERE id = ?`, newRefunded, newStatus, saleID); err != nil {
 			return wrap("update sale refund total", err)
 		}
-		return nil
+		return s.postRefund(ctx, tx, refundID, userID)
 	})
 	if err != nil {
 		return models.Refund{}, err

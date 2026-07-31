@@ -198,14 +198,20 @@ func (s *Store) CloseShift(ctx context.Context, shiftID int64, counted money.Amo
 	expected := sh.ExpectedCash
 	over := counted - expected
 
-	_, err = s.db.ExecContext(ctx, `
-		UPDATE shifts
-		SET closed_at = ?, counted_cash_cents = ?, expected_cash_cents = ?, over_short_cents = ?,
-		    status = 'closed', notes = ?
-		WHERE id = ?`,
-		nowString(), int64(counted), int64(expected), int64(over), notes, shiftID)
+	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE shifts
+			SET closed_at = ?, counted_cash_cents = ?, expected_cash_cents = ?, over_short_cents = ?,
+			    status = 'closed', notes = ?
+			WHERE id = ?`,
+			nowString(), int64(counted), int64(expected), int64(over), notes, shiftID); err != nil {
+			return wrap("close shift", err)
+		}
+		// Book the variance so the ledger's cash agrees with the physical count.
+		return s.postShiftVariance(ctx, tx, shiftID, over, sh.UserID)
+	})
 	if err != nil {
-		return models.Shift{}, wrap("close shift", err)
+		return models.Shift{}, err
 	}
 	return s.Shift(ctx, shiftID)
 }
@@ -220,10 +226,16 @@ func (s *Store) RecordCash(ctx context.Context, shiftID, userID int64, kind stri
 	default:
 		return fmt.Errorf("record cash: %w: unknown movement %q", ErrConflict, kind)
 	}
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO cash_movements (shift_id, user_id, kind, amount_cents, reason, created_at)
-		VALUES (?, ?, ?, ?, ?, ?)`, shiftID, userID, kind, int64(amount), reason, nowString())
-	return wrap("record cash", err)
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `
+			INSERT INTO cash_movements (shift_id, user_id, kind, amount_cents, reason, created_at)
+			VALUES (?, ?, ?, ?, ?, ?)`, shiftID, userID, kind, int64(amount), reason, nowString())
+		if err != nil {
+			return wrap("record cash", err)
+		}
+		movementID, _ := res.LastInsertId()
+		return s.postCashMovement(ctx, tx, movementID, kind, amount, reason, userID)
+	})
 }
 
 // CashMovements lists drawer movements for a shift.

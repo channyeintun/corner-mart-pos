@@ -75,6 +75,18 @@ func run() error {
 		}
 	}
 
+	// Trading that predates the ledger gets replayed into it once, so the books
+	// agree with the history the shop already has.
+	if needs, err := st.LedgerNeedsBackfill(ctx); err != nil {
+		return err
+	} else if needs {
+		n, err := st.BackfillLedger(ctx, 1)
+		if err != nil {
+			return fmt.Errorf("backfill the ledger: %w", err)
+		}
+		log.Info("posted existing trading to the ledger", "entries", n)
+	}
+
 	assets, err := web.Assets(cfg.Dev)
 	if err != nil {
 		return err
