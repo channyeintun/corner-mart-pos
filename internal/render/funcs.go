@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
 )
 
@@ -31,15 +32,26 @@ func funcs() template.FuncMap {
 		"ptrTime":   func(t *time.Time) time.Time { return derefTime(t) },
 		"zeroTime":  func(t time.Time) bool { return t.IsZero() },
 
+		"orderQty": orderQty,
+		"mulMoney": func(a money.Amount, q float64) money.Amount { return a.Mul(q) },
+		"subMoney": func(a, b money.Amount) money.Amount { return a - b },
+		"addMoney": func(a, b money.Amount) money.Amount { return a + b },
+
 		"add":   func(a, b int) int { return a + b },
 		"sub":   func(a, b int) int { return a - b },
 		"addf":  func(a, b float64) float64 { return a + b },
 		"seq":   seq,
 		"until": func(n int) []int { return seq(0, n-1) },
 
-		"dict":      dict,
-		"list":      func(v ...any) []any { return v },
-		"default":   defaultVal,
+		"dict":    dict,
+		"list":    func(v ...any) []any { return v },
+		"default": defaultVal,
+		"ternary": func(cond bool, yes, no any) any {
+			if cond {
+				return yes
+			}
+			return no
+		},
 		"has":       contains,
 		"json":      toJSON,
 		"attr":      func(s string) template.HTMLAttr { return template.HTMLAttr(s) },
@@ -231,6 +243,23 @@ func truncate(n int, s string) string {
 		return string(runes[:n])
 	}
 	return strings.TrimSpace(string(runes[:n-1])) + "…"
+}
+
+// orderQty suggests how much to buy: enough to clear the reorder level and
+// land back at a sensible shelf quantity, rounded up to whole units.
+func orderQty(p models.Product) float64 {
+	target := p.ReorderQty
+	if target <= 0 {
+		target = p.ReorderLevel * 2
+	}
+	if target <= 0 {
+		target = 1
+	}
+	need := target - p.StockQty
+	if need < 1 {
+		need = 1
+	}
+	return math.Ceil(need)
 }
 
 // birthCutoff returns the latest birth date that satisfies a minimum age, so

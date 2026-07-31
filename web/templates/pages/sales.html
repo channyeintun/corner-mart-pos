@@ -1,0 +1,238 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Sales">
+    <div class="page__head">
+      <div>
+        <h2>Sales</h2>
+        <p>{{.RangeLabel}} · {{.Total}} transactions</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/reports" preload>{{template "icon" "chart"}} Reports</a>
+      <a class="btn btn--primary" href="/register" preload>{{template "icon" "scan"}} Register</a>
+    </div>
+
+    <div class="grid grid--stats">
+      <div class="stat" data-tone="money">
+        <span class="stat__label">Taken</span>
+        <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Sales}}</span>
+        <span class="stat__meta">{{.Totals.Count}} sales · avg {{.Settings.Currency}}{{money .Totals.AvgBasket}}</span>
+      </div>
+      <div class="stat" data-tone="danger">
+        <span class="stat__label">Refunded</span>
+        <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Refunds}}</span>
+        <span class="stat__meta">Net {{.Settings.Currency}}{{money .Totals.Net}}</span>
+      </div>
+      <div class="stat" data-tone="info">
+        <span class="stat__label">Gross profit</span>
+        <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Profit}}</span>
+        <span class="stat__meta">{{pct .Totals.MarginPct}} margin</span>
+      </div>
+      <div class="stat">
+        <span class="stat__label">Tax collected</span>
+        <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Tax}}</span>
+        <span class="stat__meta">Discounts {{.Settings.Currency}}{{money .Totals.Discount}}</span>
+      </div>
+    </div>
+
+    <form class="card" id="sale-filters"
+          hx-get="/sales/rows"
+          hx-trigger="input changed delay:200ms from:find input[type=search], change"
+          hx-target="#sale-results"
+          hx-select="#sale-results"
+          hx-swap="outerHTML show:none"
+          hx-push-url="true"
+          hx-replace-url="/sales">
+      <div class="card__body">
+        <div class="toolbar">
+          <div class="searchbox grow">
+            {{template "icon" "search"}}
+            <input type="search" class="input" name="q" value="{{.Filter.Search}}" placeholder="Receipt number, product, or customer" autocomplete="off">
+          </div>
+          <select class="select" name="period" style="width: 10rem">
+            {{range $p := list "today" "yesterday" "7d" "30d" "month" "all"}}
+              <option value="{{$p}}" {{if eq $.Period $p}}selected{{end}}>
+                {{if eq $p "today"}}Today{{else if eq $p "yesterday"}}Yesterday{{else if eq $p "7d"}}Last 7 days{{else if eq $p "30d"}}Last 30 days{{else if eq $p "month"}}This month{{else}}All time{{end}}
+              </option>
+            {{end}}
+          </select>
+          <select class="select" name="status" style="width: 10rem">
+            <option value="">Any status</option>
+            <option value="completed" {{if eq .StatusValue "completed"}}selected{{end}}>Completed</option>
+            <option value="partial_refund" {{if eq .StatusValue "partial_refund"}}selected{{end}}>Part refunded</option>
+            <option value="refunded" {{if eq .StatusValue "refunded"}}selected{{end}}>Refunded</option>
+            <option value="voided" {{if eq .StatusValue "voided"}}selected{{end}}>Voided</option>
+          </select>
+          <select class="select" name="user" style="width: 10rem">
+            <option value="">Any cashier</option>
+            {{range .Staff}}<option value="{{.ID}}" {{if eq $.Filter.UserID .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+          </select>
+        </div>
+      </div>
+    </form>
+
+    {{template "sale_results" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "sale_results"}}
+<div id="sale-results" class="card">
+  <div class="card__body card__body--flush">
+    {{if .Sales}}
+      <div class="tablewrap">
+        <table class="table">
+          <thead>
+            <tr><th>Receipt</th><th>When</th><th>Cashier</th><th>Status</th><th class="num">Total</th><th class="shrink"></th></tr>
+          </thead>
+          <tbody>
+            {{range .Sales}}
+              <tr class="rowlink" hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML">
+                <td><strong>{{.ReceiptNo}}</strong>{{if .CustomerNam}}<div class="tiny faint">{{.CustomerNam}}</div>{{end}}</td>
+                <td class="small muted nowrap">{{datetime .CreatedAt}}</td>
+                <td class="small">{{.UserName}}</td>
+                <td>{{template "salestatus" .}}{{if .Refunded}}<div class="tiny faint">−{{$.Settings.Currency}}{{money .Refunded}}</div>{{end}}</td>
+                <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
+                <td class="shrink">
+                  <div class="table__actions">
+                    <a class="btn btn--sm btn--icon" href="/sales/{{.ID}}/receipt" target="_blank" rel="noopener"
+                       title="Receipt" onclick="event.stopPropagation()">{{template "icon" "print"}}</a>
+                    {{if .IsRefundable}}
+                      <button class="btn btn--sm" title="Refund"
+                              onclick="event.stopPropagation()"
+                              hx-get="/sales/{{.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML">Refund</button>
+                    {{end}}
+                  </div>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      {{template "empty" dict "Icon" "🧾" "Title" "No sales in this window" "Body" "Change the period or clear the filters."}}
+    {{end}}
+  </div>
+
+  {{template "pager" dict "Page" .Page "Pages" .Pages "Total" .Total "HasPrev" .HasPrev "HasNext" .HasNext
+      "Noun" "sales" "Endpoint" "/sales/rows" "PageURL" "/sales"
+      "Target" "#sale-results" "QueryString" .BaseQuery}}
+</div>
+{{end}}
+
+{{define "sale_modal"}}
+{{template "modal_open" dict "Title" .Sale.ReceiptNo "Subtitle" (datetime .Sale.CreatedAt) "Size" "modal--md"}}
+  <div class="modal__body">
+    <div class="row row--wrap">
+      {{template "salestatus" .Sale}}
+      <span class="badge">{{.Sale.UserName}}</span>
+      {{if .Sale.CustomerNam}}<span class="badge" data-tone="accent">{{.Sale.CustomerNam}}</span>{{end}}
+      <span class="badge">{{.Sale.PaymentSummary}}</span>
+    </div>
+
+    {{if .Sale.VoidReason}}
+      <p class="small mt-3" style="color: var(--danger)">Voided: {{.Sale.VoidReason}}</p>
+    {{end}}
+
+    <div class="tablewrap mt-3">
+      <table class="table">
+        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          {{range .Sale.Items}}
+            <tr>
+              <td>{{.Name}}<div class="tiny faint">{{.SKU}}{{if .RefundedQty}} · {{qty .RefundedQty}} refunded{{end}}</div></td>
+              <td class="num">{{qty .Qty}}</td>
+              <td class="num muted">{{$.Settings.Currency}}{{money .UnitPrice}}</td>
+              <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="col col--tight mt-3" style="max-width: 20rem; margin-left: auto">
+      <div class="sumline"><span>Subtotal</span><span class="num">{{.Settings.Currency}}{{money .Sale.Subtotal}}</span></div>
+      {{if .Sale.Discount}}<div class="sumline sumline--discount"><span>Discount</span><span class="num">−{{.Settings.Currency}}{{money .Sale.Discount}}</span></div>{{end}}
+      <div class="sumline"><span>Tax</span><span class="num">{{.Settings.Currency}}{{money .Sale.Tax}}</span></div>
+      <div class="sumline sumline--total"><span>Total</span><span class="num">{{.Settings.Currency}}{{money .Sale.Total}}</span></div>
+      {{range .Sale.Payments}}
+        <div class="sumline"><span>{{title .Method}}</span><span class="num">{{$.Settings.Currency}}{{money .Amount}}</span></div>
+      {{end}}
+      {{if .Sale.Change}}<div class="sumline"><span>Change</span><span class="num">{{.Settings.Currency}}{{money .Sale.Change}}</span></div>{{end}}
+    </div>
+  </div>
+
+  <div class="modal__foot">
+    <a class="btn" href="/sales/{{.Sale.ID}}/receipt" target="_blank" rel="noopener">{{template "icon" "print"}} Receipt</a>
+    <span class="spacer"></span>
+    {{if and .User.IsManager (eq .Sale.Status "completed")}}
+      <button class="btn btn--danger"
+              data-confirm="Void {{.Sale.ReceiptNo}} in full and return every item to stock?"
+              hx-post="/sales/{{.Sale.ID}}/void"
+              hx-vals='{"reason": "Voided by manager"}'
+              hx-include="#sale-filters"
+              hx-target="#sale-results" hx-select="#sale-results" hx-swap="outerHTML show:none">Void sale</button>
+    {{end}}
+    {{if .Sale.IsRefundable}}
+      <button class="btn btn--primary"
+              hx-get="/sales/{{.Sale.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML">Refund items</button>
+    {{end}}
+  </div>
+{{template "modal_close"}}
+{{end}}
+
+{{define "refund_modal"}}
+{{template "modal_open" dict "Title" "Refund" "Subtitle" .Sale.ReceiptNo "Size" "modal--md"}}
+  <form hx-post="/sales/{{.Sale.ID}}/refund"
+        hx-include="#sale-filters"
+        hx-target="#sale-results" hx-select="#sale-results" hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body">
+      <p class="small muted">Choose how many of each item is coming back. Quantities already refunded are excluded.</p>
+
+      <div class="tablewrap mt-3">
+        <table class="table">
+          <thead><tr><th>Item</th><th class="num">Sold</th><th class="num">Refundable</th><th class="num">Refund qty</th></tr></thead>
+          <tbody>
+            {{range .Sale.Items}}
+              <tr>
+                <td>
+                  {{.Name}}
+                  <input type="hidden" name="item_id" value="{{.ID}}">
+                </td>
+                <td class="num muted">{{qty .Qty}}</td>
+                <td class="num">{{qty .RefundableQty}}</td>
+                <td class="num" style="width: 8rem">
+                  <input class="input input--money" name="refund_qty" inputmode="decimal"
+                         value="0" min="0" max="{{qty .RefundableQty}}" type="number" step="any"
+                         {{if le .RefundableQty 0.0}}disabled{{end}}>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="formgrid mt-4">
+        <div class="field">
+          <label for="r-method">Refund to</label>
+          <select class="select" id="r-method" name="method">
+            {{range .Methods}}<option value="{{.Code}}">{{.Name}}</option>{{end}}
+          </select>
+        </div>
+        <div class="field span-2">
+          <label for="r-reason">Reason</label>
+          <input class="input" id="r-reason" name="reason" placeholder="e.g. wrong item, faulty, changed mind">
+        </div>
+      </div>
+      <label class="check mt-3"><input type="checkbox" name="restock" value="1" checked> Put the items back into stock</label>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Process refund</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "quickfill"}}{{end}}

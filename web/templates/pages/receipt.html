@@ -1,0 +1,88 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipt {{.Sale.ReceiptNo}}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <main class="receiptpage">
+    <div class="col">
+      <div class="row noprint" style="justify-content: center; margin-bottom: var(--sp-4)">
+        <button class="btn btn--primary" onclick="window.print()">Print</button>
+        <button class="btn" onclick="window.close()">Close</button>
+      </div>
+
+      <article class="receipt">
+        <h1>{{.Settings.StoreName}}</h1>
+        {{if .Settings.StoreAddress}}<p class="receipt__center receipt__muted">{{.Settings.StoreAddress}}</p>{{end}}
+        {{if .Settings.StorePhone}}<p class="receipt__center receipt__muted">{{.Settings.StorePhone}}</p>{{end}}
+        {{if .Settings.StoreTaxID}}<p class="receipt__center receipt__muted">Tax ID {{.Settings.StoreTaxID}}</p>{{end}}
+        {{if .Settings.ReceiptHeader}}<p class="receipt__center">{{.Settings.ReceiptHeader}}</p>{{end}}
+
+        <hr class="receipt__rule">
+
+        <div class="receipt__row"><span>Receipt</span><span>{{.Sale.ReceiptNo}}</span></div>
+        <div class="receipt__row"><span>Date</span><span>{{datetime .Sale.CreatedAt}}</span></div>
+        <div class="receipt__row"><span>Served by</span><span>{{.Sale.UserName}}</span></div>
+        {{if .Sale.CustomerNam}}<div class="receipt__row"><span>Customer</span><span>{{.Sale.CustomerNam}}</span></div>{{end}}
+
+        <hr class="receipt__rule">
+
+        {{range .Sale.Items}}
+          <div class="receipt__item">
+            <div class="receipt__row"><span>{{.Name}}</span><span>{{$.Settings.Currency}}{{money .Total}}</span></div>
+            <div class="receipt__row receipt__muted">
+              <span>{{qty .Qty}} × {{$.Settings.Currency}}{{money .UnitPrice}}{{if .Discount}} less {{$.Settings.Currency}}{{money .Discount}}{{end}}</span>
+              <span></span>
+            </div>
+          </div>
+        {{end}}
+
+        <hr class="receipt__rule">
+
+        <div class="receipt__row"><span>Subtotal</span><span>{{.Settings.Currency}}{{money .Sale.Subtotal}}</span></div>
+        {{if .Sale.Discount}}<div class="receipt__row"><span>Discount</span><span>−{{.Settings.Currency}}{{money .Sale.Discount}}</span></div>{{end}}
+        <div class="receipt__row">
+          <span>{{if .Settings.TaxInclusive}}Tax included{{else}}Tax{{end}}</span>
+          <span>{{.Settings.Currency}}{{money .Sale.Tax}}</span>
+        </div>
+        <div class="receipt__row receipt__row--big"><span>TOTAL</span><span>{{.Settings.Currency}}{{money .Sale.Total}}</span></div>
+
+        <hr class="receipt__rule">
+
+        {{range .Sale.Payments}}
+          <div class="receipt__row"><span>{{title .Method}}</span><span>{{$.Settings.Currency}}{{money .Amount}}</span></div>
+        {{end}}
+        {{if .Sale.Change}}<div class="receipt__row"><span>Change</span><span>{{.Settings.Currency}}{{money .Sale.Change}}</span></div>{{end}}
+
+        {{if .Sale.Note}}
+          <hr class="receipt__rule">
+          <p class="receipt__muted">Note: {{.Sale.Note}}</p>
+        {{end}}
+
+        {{if eq .Sale.Status "voided"}}
+          <hr class="receipt__rule">
+          <p class="receipt__center"><strong>*** VOIDED ***</strong></p>
+        {{else if eq .Sale.Status "refunded"}}
+          <hr class="receipt__rule">
+          <p class="receipt__center"><strong>*** REFUNDED ***</strong></p>
+        {{else if eq .Sale.Status "partial_refund"}}
+          <hr class="receipt__rule">
+          <p class="receipt__center">Partially refunded: {{.Settings.Currency}}{{money .Sale.Refunded}}</p>
+        {{end}}
+
+        <hr class="receipt__rule">
+        <p class="receipt__center">{{.Settings.ReceiptFooter}}</p>
+        <p class="receipt__center receipt__muted">{{dateISO .Sale.CreatedAt}} · {{.Sale.ReceiptNo}}</p>
+      </article>
+    </div>
+  </main>
+
+  {{if .AutoPrint}}<script>window.addEventListener('load', () => setTimeout(() => window.print(), 250));</script>{{end}}
+</body>
+</html>
+{{end}}
+
+{{define "content"}}{{end}}

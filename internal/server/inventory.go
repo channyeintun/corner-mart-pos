@@ -68,6 +68,16 @@ func (s *Server) getInventoryRows(w http.ResponseWriter, r *http.Request) {
 	s.renderFragment(w, r, "inventory", "inventory_results", data)
 }
 
+// getAdjustForm opens the stock adjustment dialog for one product.
+func (s *Server) getAdjustForm(w http.ResponseWriter, r *http.Request) {
+	product, err := s.store.Product(r.Context(), queryInt(r, "product"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.renderFragment(w, r, "inventory", "adjust_modal", map[string]any{"Product": product})
+}
+
 // postAdjustStock books a correction, a waste write-off, or a delivery that
 // arrived without a purchase order.
 func (s *Server) postAdjustStock(w http.ResponseWriter, r *http.Request) {

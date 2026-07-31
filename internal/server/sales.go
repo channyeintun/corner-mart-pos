@@ -233,6 +233,41 @@ func (s *Server) getShifts(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, "shifts", data)
 }
 
+// getOpenShiftForm asks for the opening float.
+func (s *Server) getOpenShiftForm(w http.ResponseWriter, r *http.Request) {
+	s.renderFragment(w, r, "shifts", "open_shift_modal", nil)
+}
+
+// getCashForm opens the paid-in / paid-out / safe-drop dialog.
+func (s *Server) getCashForm(w http.ResponseWriter, r *http.Request) {
+	shift, err := s.store.Shift(r.Context(), pathID(r, "id"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	kind := queryString(r, "kind")
+	labels := map[string]string{"in": "Cash in", "out": "Cash out", "drop": "Safe drop"}
+	label, ok := labels[kind]
+	if !ok {
+		kind, label = "in", labels["in"]
+	}
+	s.renderFragment(w, r, "shifts", "cash_modal", map[string]any{
+		"Shift":     shift,
+		"Kind":      kind,
+		"KindLabel": label,
+	})
+}
+
+// getCloseShiftForm shows the expected cash and asks for the counted total.
+func (s *Server) getCloseShiftForm(w http.ResponseWriter, r *http.Request) {
+	shift, err := s.store.Shift(r.Context(), pathID(r, "id"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.renderFragment(w, r, "shifts", "close_shift_modal", map[string]any{"Shift": shift})
+}
+
 func (s *Server) postOpenShift(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		s.fail(w, r, err)

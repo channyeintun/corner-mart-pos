@@ -1,0 +1,306 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Reports">
+    <div class="page__head">
+      <div>
+        <h2>Reports</h2>
+        <p>{{.RangeLabel}}</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/reports/export?report={{.Report}}&period={{.Period}}"
+         download>{{template "icon" "download"}} Export CSV</a>
+    </div>
+
+    <div class="card">
+      <div class="card__body">
+        <div class="toolbar">
+          <div class="reportnav">
+            {{range $r := list "overview" "products" "categories" "cashiers" "payments" "tax" "inventory" "waste" "shifts"}}
+              <button type="button" class="chip" data-active="{{eq $.Report $r}}"
+                      hx-get="/reports/data?report={{$r}}&period={{$.Period}}"
+                      hx-target="#report-body" hx-select="#report-body" hx-swap="outerHTML show:none"
+                      hx-push-url="/reports?report={{$r}}&period={{$.Period}}">
+                {{title $r}}
+              </button>
+            {{end}}
+          </div>
+          <span class="spacer"></span>
+          <div class="chiprow">
+            {{range $p := list "today" "yesterday" "7d" "30d" "month" "all"}}
+              <button type="button" class="chip" data-active="{{eq $.Period $p}}"
+                      hx-get="/reports/data?report={{$.Report}}&period={{$p}}"
+                      hx-target="#report-body" hx-select="#report-body" hx-swap="outerHTML show:none"
+                      hx-push-url="/reports?report={{$.Report}}&period={{$p}}">
+                {{if eq $p "today"}}Today{{else if eq $p "yesterday"}}Yesterday{{else if eq $p "7d"}}7 days{{else if eq $p "30d"}}30 days{{else if eq $p "month"}}Month{{else}}All{{end}}
+              </button>
+            {{end}}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {{template "report_body" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "report_body"}}
+<div id="report-body" class="col" style="gap: var(--sp-5)">
+
+  <div class="grid grid--stats">
+    <div class="stat" data-tone="money">
+      <span class="stat__label">Revenue</span>
+      <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Sales}}</span>
+      <span class="stat__meta">{{.Totals.Count}} sales · {{qty .Totals.Items}} items</span>
+    </div>
+    <div class="stat" data-tone="info">
+      <span class="stat__label">Gross profit</span>
+      <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Profit}}</span>
+      <span class="stat__meta">{{pct .Totals.MarginPct}} margin</span>
+    </div>
+    <div class="stat">
+      <span class="stat__label">Average basket</span>
+      <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.AvgBasket}}</span>
+      <span class="stat__meta">Tax {{.Settings.Currency}}{{money .Totals.Tax}}</span>
+    </div>
+    <div class="stat" data-tone="danger">
+      <span class="stat__label">Refunds</span>
+      <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Refunds}}</span>
+      <span class="stat__meta">Net {{.Settings.Currency}}{{money .Totals.Net}}</span>
+    </div>
+  </div>
+
+  {{if eq .Report "overview"}}
+    <div class="card">
+      <div class="card__head"><h3>Revenue over time</h3></div>
+      <div class="card__body">
+        {{if .Series}}
+          <div class="sparkbars" style="height: 9rem">
+            {{range .Series}}
+              <div class="sparkbars__bar" style="height: {{barWidth .Value $.MaxSeries}}"
+                   title="{{.Label}} · {{$.Settings.Currency}}{{money .Value}} ({{.Count}} sales)"></div>
+            {{end}}
+          </div>
+          <div class="row mt-2 tiny faint">
+            <span>{{(index .Series 0).Label}}</span>
+            <span class="spacer"></span>
+            <span>{{(index .Series (sub (len .Series) 1)).Label}}</span>
+          </div>
+        {{else}}
+          {{template "empty" dict "Icon" "📈" "Title" "No sales in this period"}}
+        {{end}}
+      </div>
+    </div>
+
+    <div class="grid grid--3">
+      {{template "rank_card" dict "Title" "Top products" "Rows" .Products "Settings" .Settings}}
+      {{template "rank_card" dict "Title" "By category" "Rows" .Categories "Settings" .Settings}}
+      {{template "rank_card" dict "Title" "By payment" "Rows" .Methods "Settings" .Settings}}
+    </div>
+
+  {{else if .Rows}}
+    <div class="card">
+      <div class="card__head"><h3>{{.RowTitle}} breakdown</h3><span class="spacer"></span><span class="small muted">{{len .Rows}} rows</span></div>
+      <div class="card__body card__body--flush">
+        <div class="tablewrap">
+          <table class="table">
+            <thead>
+              <tr><th>{{.RowTitle}}</th><th class="num">Units</th><th class="num">Sales</th><th class="num">Revenue</th><th class="num">Cost</th><th class="num">Profit</th><th class="num">Margin</th><th class="num">Share</th></tr>
+            </thead>
+            <tbody>
+              {{range .Rows}}
+                <tr>
+                  <td><strong>{{.Label}}</strong></td>
+                  <td class="num">{{if .Qty}}{{qty .Qty}}{{else}}—{{end}}</td>
+                  <td class="num muted">{{.Count}}</td>
+                  <td class="num bold">{{$.Settings.Currency}}{{money .Revenue}}</td>
+                  <td class="num muted">{{if .Cost}}{{$.Settings.Currency}}{{money .Cost}}{{else}}—{{end}}</td>
+                  <td class="num">{{if .Cost}}{{$.Settings.Currency}}{{money .Profit}}{{else}}—{{end}}</td>
+                  <td class="num">{{if .Cost}}{{pct .MarginPct}}{{else}}—{{end}}</td>
+                  <td class="num" style="width: 9rem">
+                    <div class="row row--tight">
+                      <div class="bar" style="flex: 1"><div class="bar__fill" style="width: {{.Share}}%"></div></div>
+                      <span class="tiny faint nowrap">{{pct .Share}}</span>
+                    </div>
+                  </td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  {{else if eq .Report "tax"}}
+    <div class="card">
+      <div class="card__head"><h3>Tax collected</h3></div>
+      <div class="card__body card__body--flush">
+        {{if .TaxRows}}
+          <div class="tablewrap">
+            <table class="table">
+              <thead><tr><th>Rate</th><th class="num">Net</th><th class="num">Tax</th><th class="num">Gross</th><th class="num">Sales</th></tr></thead>
+              <tbody>
+                {{range .TaxRows}}
+                  <tr>
+                    <td><span class="badge">{{.Percent}}%</span></td>
+                    <td class="num">{{$.Settings.Currency}}{{money .Net}}</td>
+                    <td class="num bold">{{$.Settings.Currency}}{{money .Tax}}</td>
+                    <td class="num muted">{{$.Settings.Currency}}{{money .Gross}}</td>
+                    <td class="num muted">{{.Count}}</td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{else}}
+          {{template "empty" dict "Icon" "🧮" "Title" "No taxable sales in this period"}}
+        {{end}}
+      </div>
+    </div>
+
+  {{else if eq .Report "inventory"}}
+    <div class="grid grid--stats">
+      <div class="stat" data-tone="money"><span class="stat__label">Stock at cost</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtCost}}</span><span class="stat__meta">{{.Valuation.SKUs}} SKUs</span></div>
+      <div class="stat" data-tone="info"><span class="stat__label">Stock at retail</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtRetail}}</span><span class="stat__meta">{{qty .Valuation.Units}} units</span></div>
+      <div class="stat" data-tone="warn"><span class="stat__label">Low stock</span><span class="stat__value">{{.Valuation.LowStock}}</span></div>
+      <div class="stat" data-tone="danger"><span class="stat__label">Out of stock</span><span class="stat__value">{{.Valuation.OutOfStock}}</span></div>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="card">
+        <div class="card__head"><h3>Needs reordering</h3></div>
+        <div class="card__body card__body--flush">
+          {{if .LowStock}}
+            <div class="tablewrap">
+              <table class="table">
+                <thead><tr><th>Product</th><th>Supplier</th><th class="num">On hand</th><th class="num">Reorder at</th></tr></thead>
+                <tbody>
+                  {{range .LowStock}}
+                    <tr>
+                      <td><a href="/products/{{.ID}}" preload>{{.Name}}</a></td>
+                      <td class="small muted">{{default "—" .SupplierName}}</td>
+                      <td class="num">{{template "stockbadge" .}}</td>
+                      <td class="num faint">{{qty .ReorderLevel}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}{{template "empty" dict "Icon" "✅" "Title" "Everything is stocked"}}{{end}}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h3>Not sold in 30 days</h3></div>
+        <div class="card__body card__body--flush">
+          {{if .DeadStock}}
+            <div class="tablewrap">
+              <table class="table">
+                <thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Tied-up cost</th></tr></thead>
+                <tbody>
+                  {{range .DeadStock}}
+                    <tr>
+                      <td><a href="/products/{{.ID}}" preload>{{.Name}}</a><div class="tiny faint">{{.CategoryName}}</div></td>
+                      <td class="num">{{qty .StockQty}}</td>
+                      <td class="num bold">{{$.Settings.Currency}}{{money .StockValue}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}{{template "empty" dict "Icon" "🎉" "Title" "Everything is moving"}}{{end}}
+        </div>
+      </div>
+    </div>
+
+  {{else if eq .Report "waste"}}
+    <div class="card">
+      <div class="card__head">
+        <h3>Waste and write-offs</h3>
+        <span class="spacer"></span>
+        <span class="badge" data-tone="out">{{.Settings.Currency}}{{money .WasteTotal}} · {{qty .WasteUnits}} units</span>
+      </div>
+      <div class="card__body card__body--flush">
+        {{if .WasteRows}}
+          <div class="tablewrap">
+            <table class="table">
+              <thead><tr><th>Product</th><th class="num">Units</th><th class="num">Cost value</th></tr></thead>
+              <tbody>
+                {{range .WasteRows}}
+                  <tr>
+                    <td><a href="/products/{{.ProductID}}" preload>{{.Name}}</a></td>
+                    <td class="num">{{qty .Qty}}</td>
+                    <td class="num bold">{{$.Settings.Currency}}{{money .Value}}</td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{else}}
+          {{template "empty" dict "Icon" "🌱" "Title" "No waste recorded" "Body" "Write-offs booked from Inventory show up here."}}
+        {{end}}
+      </div>
+    </div>
+
+  {{else if eq .Report "shifts"}}
+    <div class="card">
+      <div class="card__head"><h3>Shift reconciliation</h3></div>
+      <div class="card__body card__body--flush">
+        {{if .Shifts}}
+          <div class="tablewrap">
+            <table class="table">
+              <thead><tr><th>Cashier</th><th>Opened</th><th class="num">Sales</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Over / short</th></tr></thead>
+              <tbody>
+                {{range .Shifts}}
+                  <tr class="rowlink" onclick="window.location='/shifts/{{.ID}}'">
+                    <td><strong>{{.UserName}}</strong>{{if .IsOpen}} <span class="badge" data-tone="ok">Open</span>{{end}}</td>
+                    <td class="small muted nowrap">{{datetime .OpenedAt}}</td>
+                    <td class="num">{{$.Settings.Currency}}{{money .SalesTotal}}</td>
+                    <td class="num muted">{{$.Settings.Currency}}{{money .ExpectedCash}}</td>
+                    <td class="num">{{if .IsOpen}}—{{else}}{{$.Settings.Currency}}{{money .CountedCash}}{{end}}</td>
+                    <td class="num">
+                      {{if .IsOpen}}—
+                      {{else if eq (cents .OverShort) 0}}<span class="badge" data-tone="ok">Balanced</span>
+                      {{else}}<span class="{{if gt (cents .OverShort) 0}}money--pos{{else}}money--neg{{end}}">{{signed .OverShort}}</span>{{end}}
+                    </td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{else}}{{template "empty" dict "Icon" "💰" "Title" "No shifts recorded"}}{{end}}
+      </div>
+    </div>
+
+  {{else}}
+    <div class="card"><div class="card__body">
+      {{template "empty" dict "Icon" "📊" "Title" "Nothing to show for this period" "Body" "Try a wider date range."}}
+    </div></div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "rank_card"}}
+<div class="card">
+  <div class="card__head"><h3>{{.Title}}</h3></div>
+  <div class="card__body">
+    {{if .Rows}}
+      {{range $i, $row := .Rows}}
+        <div class="rankrow">
+          <span class="rankrow__index">{{add $i 1}}</span>
+          <div class="rankrow__body">
+            <strong class="truncate">{{$row.Label}}</strong>
+            <div class="bar rankrow__bar"><div class="bar__fill" style="width: {{$row.Share}}%"></div></div>
+          </div>
+          <div class="rankrow__value">
+            {{$.Settings.Currency}}{{money $row.Revenue}}
+            <small>{{pct $row.Share}}</small>
+          </div>
+        </div>
+      {{end}}
+    {{else}}
+      <p class="small faint">No data.</p>
+    {{end}}
+  </div>
+</div>
+{{end}}

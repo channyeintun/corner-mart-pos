@@ -1,0 +1,93 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Suppliers">
+    <div class="page__head">
+      <div>
+        <h2>Suppliers</h2>
+        <p>Who you buy from, and who the reorder suggestions get grouped under.</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/products" preload>{{template "icon" "arrow-left"}} Products</a>
+      <button class="btn btn--primary" onclick="document.getElementById('s-name').focus()">
+        {{template "icon" "plus"}} New supplier
+      </button>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="card">
+        <div class="card__head"><h3>All suppliers</h3></div>
+        <div class="card__body card__body--flush">
+          {{template "supplier_list" .}}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h3>Add a supplier</h3></div>
+        <div class="card__body">
+          <form class="col"
+                hx-post="/suppliers"
+                hx-target="#supplier-list" hx-select="#supplier-list" hx-swap="outerHTML show:none"
+                hx-on::after-request="this.reset()">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <div class="formgrid formgrid--tight">
+              <div class="field span-2">
+                <label for="s-name">Business name</label>
+                <input class="input" id="s-name" name="name" required>
+              </div>
+              <div class="field"><label for="s-contact">Contact</label><input class="input" id="s-contact" name="contact"></div>
+              <div class="field"><label for="s-phone">Phone</label><input class="input" id="s-phone" name="phone" inputmode="tel"></div>
+              <div class="field span-2"><label for="s-email">Email</label><input class="input" id="s-email" name="email" type="email"></div>
+              <div class="field span-2"><label for="s-address">Address</label><input class="input" id="s-address" name="address"></div>
+              <div class="field span-2"><label for="s-notes">Notes</label><textarea class="textarea" id="s-notes" name="notes" rows="2"></textarea></div>
+            </div>
+            <label class="check"><input type="checkbox" name="is_active" value="1" checked> Active</label>
+            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add supplier</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "supplier_list"}}
+<div id="supplier-list">
+  {{if .Suppliers}}
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Supplier</th><th>Contact</th><th class="num">Products</th><th class="shrink"></th></tr></thead>
+        <tbody>
+          {{range .Suppliers}}
+            <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
+              <td>
+                <strong>{{.Name}}</strong>
+                {{if .Address}}<div class="tiny faint">{{.Address}}</div>{{end}}
+              </td>
+              <td class="small muted">
+                {{if .Contact}}{{.Contact}}<br>{{end}}
+                {{if .Phone}}{{.Phone}}{{end}}{{if and .Phone .Email}} · {{end}}{{if .Email}}{{.Email}}{{end}}
+              </td>
+              <td class="num">
+                <a href="/products?supplier={{.ID}}" preload>{{.ProductCount}}</a>
+              </td>
+              <td class="shrink">
+                <div class="table__actions">
+                  <a class="btn btn--sm" href="/purchasing?supplier={{.ID}}" preload>Order</a>
+                  <button class="btn btn--sm btn--icon btn--danger"
+                          data-confirm="Delete {{.Name}}?"
+                          hx-post="/suppliers/{{.ID}}/delete"
+                          hx-target="#supplier-list" hx-select="#supplier-list" hx-swap="outerHTML show:none">
+                    {{template "icon" "trash"}}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    {{template "empty" dict "Icon" "🚚" "Title" "No suppliers yet" "Body" "Add the wholesalers you buy from to raise purchase orders."}}
+  {{end}}
+</div>
+{{end}}

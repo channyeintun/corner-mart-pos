@@ -1,0 +1,123 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Staff">
+    <div class="page__head">
+      <div>
+        <h2>Staff</h2>
+        <p>Cashiers sign in with a PIN at the till; managers and admins can also use a password.</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/settings" preload>{{template "icon" "arrow-left"}} Settings</a>
+      <button class="btn btn--primary" onclick="document.getElementById('u-name').focus()">
+        {{template "icon" "user-plus"}} Add someone
+      </button>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="card">
+        <div class="card__head"><h3>Accounts</h3></div>
+        <div class="card__body card__body--flush">
+          {{template "staff_list" .}}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h3>Add a staff member</h3></div>
+        <div class="card__body">
+          <form class="col"
+                hx-post="/staff"
+                hx-target="#staff-list" hx-select="#staff-list" hx-swap="outerHTML show:none"
+                hx-on::after-request="this.reset()"
+                autocomplete="off">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <input type="hidden" name="is_active" value="1">
+            <div class="formgrid formgrid--tight">
+              <div class="field span-2"><label for="u-name">Full name</label><input class="input" id="u-name" name="name" required></div>
+              <div class="field"><label for="u-username">Username</label><input class="input" id="u-username" name="username" required autocomplete="off"></div>
+              <div class="field">
+                <label for="u-role">Role</label>
+                <select class="select" id="u-role" name="role">
+                  <option value="cashier">Cashier</option>
+                  <option value="manager">Manager</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="u-pin">Till PIN</label>
+                <input class="input" id="u-pin" name="pin" inputmode="numeric" maxlength="8" placeholder="4–8 digits" autocomplete="new-password">
+              </div>
+              <div class="field">
+                <label for="u-password">Password</label>
+                <input class="input" id="u-password" name="password" type="password" autocomplete="new-password" placeholder="optional">
+              </div>
+            </div>
+            <button class="btn btn--primary" type="submit">Create account</button>
+            <p class="tiny faint">
+              Cashiers can see the register, sales, inventory, and customers. Managers add purchasing, reports, and voids.
+              Admins can manage staff and settings.
+            </p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "staff_list"}}
+<div id="staff-list">
+  {{if .Staff}}
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Name</th><th>Role</th><th>Sign in</th><th>Status</th><th class="shrink"></th></tr></thead>
+        <tbody>
+          {{range .Staff}}
+            <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
+              <td>
+                <div class="row row--tight">
+                  <span class="avatar">{{.Initials}}</span>
+                  <div>
+                    <strong>{{.Name}}</strong>
+                    <div class="tiny faint">@{{.Username}}</div>
+                  </div>
+                </div>
+              </td>
+              <td>
+                <form hx-post="/staff/{{.ID}}"
+                      hx-target="#staff-list" hx-select="#staff-list" hx-swap="outerHTML show:none"
+                      hx-trigger="change">
+                  <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+                  <input type="hidden" name="name" value="{{.Name}}">
+                  <input type="hidden" name="username" value="{{.Username}}">
+                  <input type="hidden" name="is_active" value="{{if .IsActive}}1{{end}}">
+                  <select class="select" name="role" style="width: 8rem">
+                    <option value="cashier" {{if eq .Role "cashier"}}selected{{end}}>Cashier</option>
+                    <option value="manager" {{if eq .Role "manager"}}selected{{end}}>Manager</option>
+                    <option value="admin" {{if eq .Role "admin"}}selected{{end}}>Admin</option>
+                  </select>
+                </form>
+              </td>
+              <td>
+                {{if .HasPIN}}<span class="badge" data-tone="ok">PIN</span>{{else}}<span class="badge">Password only</span>{{end}}
+              </td>
+              <td>{{if .IsActive}}<span class="badge" data-tone="ok">Active</span>{{else}}<span class="badge" data-tone="out">Disabled</span>{{end}}</td>
+              <td class="shrink">
+                <div class="table__actions">
+                  <button class="btn btn--sm"
+                          hx-post="/staff/{{.ID}}/active"
+                          hx-vals='{"active": "{{if .IsActive}}0{{else}}1{{end}}"}'
+                          hx-target="#staff-list" hx-select="#staff-list" hx-swap="outerHTML show:none">
+                    {{if .IsActive}}Disable{{else}}Enable{{end}}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    {{template "empty" dict "Icon" "👤" "Title" "No staff accounts"}}
+  {{end}}
+</div>
+{{end}}

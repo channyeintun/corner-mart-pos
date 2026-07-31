@@ -1,0 +1,98 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Categories">
+    <div class="page__head">
+      <div>
+        <h2>Categories</h2>
+        <p>Grouping drives the register tabs and every sales breakdown.</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/products" preload>{{template "icon" "arrow-left"}} Products</a>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="card">
+        <div class="card__head"><h3>All categories</h3></div>
+        <div class="card__body card__body--flush">
+          {{template "category_list" .}}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h3>Add a category</h3></div>
+        <div class="card__body">
+          <form class="col"
+                hx-post="/categories"
+                hx-target="#category-list" hx-select="#category-list" hx-swap="outerHTML show:none"
+                hx-on::after-request="this.reset()">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <div class="formgrid formgrid--tight">
+              <div class="field span-2">
+                <label for="c-name">Name</label>
+                <input class="input" id="c-name" name="name" required placeholder="e.g. Frozen">
+              </div>
+              <div class="field">
+                <label for="c-icon">Icon</label>
+                <input class="input" id="c-icon" name="icon" maxlength="4" placeholder="🧊">
+              </div>
+              <div class="field">
+                <label for="c-color">Colour</label>
+                <input class="input" id="c-color" name="color" type="color" value="#6366f1" style="padding: 0.2rem; height: 2.25rem">
+              </div>
+              <div class="field">
+                <label for="c-sort">Sort order</label>
+                <input class="input" id="c-sort" name="sort_order" inputmode="numeric" value="99">
+              </div>
+            </div>
+            <label class="check"><input type="checkbox" name="is_active" value="1" checked> Active</label>
+            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add category</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "category_list"}}
+<div id="category-list">
+  {{if .Categories}}
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Category</th><th class="num">Products</th><th class="num">Order</th><th class="shrink"></th></tr></thead>
+        <tbody>
+          {{range .Categories}}
+            <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
+              <td>
+                <form class="row row--tight"
+                      hx-post="/categories/{{.ID}}"
+                      hx-target="#category-list" hx-select="#category-list" hx-swap="outerHTML show:none"
+                      hx-trigger="change delay:250ms">
+                  <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+                  <input type="hidden" name="sort_order" value="{{.SortOrder}}">
+                  <input class="input" name="icon" value="{{.Icon}}" maxlength="4" style="width: 3.2rem; text-align: center">
+                  <input class="input" name="color" type="color" value="{{.Color}}" style="width: 2.6rem; padding: 0.2rem">
+                  <input class="input" name="name" value="{{.Name}}" style="min-width: 8rem">
+                  <label class="check" title="Active"><input type="checkbox" name="is_active" value="1" {{if .IsActive}}checked{{end}}></label>
+                </form>
+              </td>
+              <td class="num">{{.ProductCount}}</td>
+              <td class="num faint">{{.SortOrder}}</td>
+              <td class="shrink">
+                <button class="btn btn--sm btn--icon btn--danger"
+                        data-confirm="Delete {{.Name}}? Its products become uncategorised."
+                        hx-post="/categories/{{.ID}}/delete"
+                        hx-target="#category-list" hx-select="#category-list" hx-swap="outerHTML show:none">
+                  {{template "icon" "trash"}}
+                </button>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    {{template "empty" dict "Icon" "🗂️" "Title" "No categories yet"}}
+  {{end}}
+</div>
+{{end}}

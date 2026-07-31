@@ -1,0 +1,115 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="{{.Product.Name}}">
+    <div class="page__head">
+      <div>
+        <div class="row row--tight">
+          <a href="/products" class="btn btn--ghost btn--icon btn--sm" preload>{{template "icon" "arrow-left"}}</a>
+          <h2>{{.Product.Emoji}} {{.Product.Name}}</h2>
+          {{if not .Product.IsActive}}<span class="badge">Archived</span>{{end}}
+          {{if .Product.IsAgeRestricted}}<span class="badge" data-tone="low">{{.Product.MinAge}}+ ID check</span>{{end}}
+        </div>
+        <p>{{.Product.SKU}}{{if .Product.Barcode}} · {{.Product.Barcode}}{{end}}{{if .Product.CategoryName}} · {{.Product.CategoryName}}{{end}}</p>
+      </div>
+      <span class="spacer"></span>
+      {{if .User.IsManager}}
+        <button class="btn btn--primary" hx-get="/products/{{.Product.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML">
+          {{template "icon" "edit"}} Edit
+        </button>
+      {{end}}
+    </div>
+
+    <div class="grid grid--stats">
+      <div class="stat"><span class="stat__label">Retail price</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Price}}</span><span class="stat__meta">{{if .Product.TaxRateName}}{{.Product.TaxRateName}}{{else}}No tax{{end}}</span></div>
+      <div class="stat" data-tone="info"><span class="stat__label">Cost</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Cost}}</span><span class="stat__meta">{{if .Product.SupplierName}}{{.Product.SupplierName}}{{else}}No supplier{{end}}</span></div>
+      <div class="stat" data-tone="money"><span class="stat__label">Margin</span><span class="stat__value">{{pct .Product.MarginPct}}</span><span class="stat__meta">{{.Settings.Currency}}{{money .Product.Margin}} per {{.Product.Unit}}</span></div>
+      <div class="stat" data-tone="{{if .Product.IsOutOfStock}}danger{{else if .Product.IsLowStock}}warn{{else}}money{{end}}">
+        <span class="stat__label">On hand</span>
+        <span class="stat__value">{{qty .Product.StockQty}}</span>
+        <span class="stat__meta">{{.Settings.Currency}}{{money .Product.StockValue}} at cost{{if .Product.ReorderLevel}} · reorder at {{qty .Product.ReorderLevel}}{{end}}</span>
+      </div>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="card">
+        <div class="card__head"><h3>Pack barcodes</h3></div>
+        <div class="card__body">
+          <p class="small muted">A multi-buy pack often has its own barcode. Map it here and one scan adds the right number of units.</p>
+          {{template "barcode_list" .}}
+          {{if .User.IsManager}}
+            <form class="toolbar mt-3"
+                  hx-post="/products/{{.Product.ID}}/barcodes"
+                  hx-target="#barcode-list" hx-select="#barcode-list" hx-swap="outerHTML show:none">
+              <input type="hidden" name="_csrf" value="{{.CSRF}}">
+              <input class="input grow" name="barcode" placeholder="Barcode" inputmode="numeric" required>
+              <input class="input" name="qty" placeholder="Units" value="6" style="width: 5rem" inputmode="decimal">
+              <input class="input" name="label" placeholder="Label" style="width: 8rem">
+              <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add</button>
+            </form>
+          {{end}}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head">
+          <h3>Stock movements</h3>
+          <span class="spacer"></span>
+          <a class="btn btn--ghost btn--sm" href="/inventory/movements?product={{.Product.ID}}" preload>Full ledger</a>
+        </div>
+        <div class="card__body card__body--flush">
+          {{if .Movements}}
+            <div class="tablewrap">
+              <table class="table">
+                <thead><tr><th>When</th><th>Type</th><th class="num">Change</th><th class="num">Balance</th><th>Note</th></tr></thead>
+                <tbody>
+                  {{range .Movements}}
+                    <tr>
+                      <td class="small muted nowrap">{{datetime .CreatedAt}}</td>
+                      <td><span class="badge">{{.KindLabel}}</span></td>
+                      <td class="num {{if gt .QtyDelta 0.0}}money--pos{{else}}money--neg{{end}}">{{if gt .QtyDelta 0.0}}+{{end}}{{qty .QtyDelta}}</td>
+                      <td class="num">{{qty .BalanceAfter}}</td>
+                      <td class="small muted truncate">{{.Note}}{{if .UserName}} · {{.UserName}}{{end}}</td>
+                    </tr>
+                  {{end}}
+                </tbody>
+              </table>
+            </div>
+          {{else}}
+            {{template "empty" dict "Icon" "📋" "Title" "No movements yet"}}
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "barcode_list"}}
+<div id="barcode-list">
+  {{if .Barcodes}}
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Barcode</th><th>Units</th><th>Label</th><th class="shrink"></th></tr></thead>
+        <tbody>
+          {{range .Barcodes}}
+            <tr>
+              <td class="num">{{.Barcode}}</td>
+              <td class="num">{{qty .Qty}}</td>
+              <td class="muted">{{.Label}}</td>
+              <td class="shrink">
+                <button class="btn btn--sm btn--icon btn--danger"
+                        hx-post="/barcodes/{{.ID}}/delete" hx-vals='{"product_id": {{.ProductID}}}'
+                        hx-target="#barcode-list" hx-select="#barcode-list" hx-swap="outerHTML show:none">
+                  {{template "icon" "trash"}}
+                </button>
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    <p class="small faint mt-2">Only the main barcode is mapped.</p>
+  {{end}}
+</div>
+{{end}}

@@ -1,0 +1,195 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Inventory">
+    <div class="page__head">
+      <div>
+        <h2>Inventory</h2>
+        <p>Everything on the shelves, valued at what it cost you.</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/inventory/movements" preload>{{template "icon" "clock"}} Movement ledger</a>
+      {{if .User.IsManager}}
+        <a class="btn btn--primary" href="/purchasing" preload>{{template "icon" "truck"}} Purchasing</a>
+      {{end}}
+    </div>
+
+    <div class="grid grid--stats">
+      <div class="stat" data-tone="money">
+        <span class="stat__label">Stock at cost</span>
+        <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtCost}}</span>
+        <span class="stat__meta">{{qty .Valuation.Units}} units across {{.Valuation.SKUs}} SKUs</span>
+      </div>
+      <div class="stat" data-tone="info">
+        <span class="stat__label">Retail value</span>
+        <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtRetail}}</span>
+        <span class="stat__meta">{{.Settings.Currency}}{{money (subMoney .Valuation.AtRetail .Valuation.AtCost)}} potential margin</span>
+      </div>
+      <div class="stat" data-tone="warn">
+        <span class="stat__label">Low stock</span>
+        <span class="stat__value">{{.Valuation.LowStock}}</span>
+        <span class="stat__meta"><a href="/inventory?stock=low">Show only these</a></span>
+      </div>
+      <div class="stat" data-tone="danger">
+        <span class="stat__label">Out of stock</span>
+        <span class="stat__value">{{.Valuation.OutOfStock}}</span>
+        <span class="stat__meta"><a href="/inventory?stock=out">Show only these</a></span>
+      </div>
+    </div>
+
+    <form class="card" id="inventory-filters"
+          hx-get="/inventory/rows"
+          hx-trigger="input changed delay:200ms from:find input[type=search], change"
+          hx-target="#inventory-results"
+          hx-select="#inventory-results"
+          hx-swap="outerHTML show:none"
+          hx-push-url="true"
+          hx-replace-url="/inventory">
+      <div class="card__body">
+        <div class="toolbar">
+          <div class="searchbox grow">
+            {{template "icon" "search"}}
+            <input type="search" class="input" name="q" value="{{.Filter.Search}}" placeholder="Search products" autocomplete="off">
+          </div>
+          <select class="select" name="category" style="width: 12rem">
+            <option value="">All categories</option>
+            {{range .Categories}}<option value="{{.ID}}" {{if eq $.Filter.CategoryID .ID}}selected{{end}}>{{.Name}}</option>{{end}}
+          </select>
+          <div class="chiprow">
+            {{range $opt := list "" "low" "out" "in"}}
+              <label class="chip" data-active="{{eq $.Filter.Stock $opt}}">
+                <input type="radio" name="stock" value="{{$opt}}" {{if eq $.Filter.Stock $opt}}checked{{end}} class="sr-only">
+                {{if eq $opt ""}}All{{else if eq $opt "low"}}Low{{else if eq $opt "out"}}Out{{else}}In stock{{end}}
+              </label>
+            {{end}}
+          </div>
+        </div>
+      </div>
+    </form>
+
+    {{template "inventory_results" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "inventory_results"}}
+<div id="inventory-results" class="card">
+  <div class="card__body card__body--flush">
+    {{if .Products}}
+      <div class="tablewrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>Category</th>
+              <th class="num">On hand</th>
+              <th class="num">Reorder at</th>
+              <th class="num">Unit cost</th>
+              <th class="num">Stock value</th>
+              <th class="shrink">Adjust</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Products}}
+              <tr>
+                <td>
+                  <a href="/products/{{.ID}}" preload style="font-weight: 560">{{.Emoji}} {{.Name}}</a>
+                  <div class="tiny faint">{{.SKU}}{{if .SupplierName}} · {{.SupplierName}}{{end}}</div>
+                </td>
+                <td>{{if .CategoryName}}<span class="badge" style="background: {{.CategoryColor}}1f; color: {{.CategoryColor}}">{{.CategoryName}}</span>{{end}}</td>
+                <td class="num">{{template "stockbadge" .}}</td>
+                <td class="num faint">{{if .ReorderLevel}}{{qty .ReorderLevel}}{{else}}—{{end}}</td>
+                <td class="num muted">{{$.Settings.Currency}}{{money .Cost}}</td>
+                <td class="num bold">{{$.Settings.Currency}}{{money .StockValue}}</td>
+                <td class="shrink">
+                  <div class="table__actions">
+                    <button class="btn btn--sm" title="Receive, adjust, or write off"
+                            hx-get="/inventory/adjust?product={{.ID}}" hx-target="#modal-host" hx-swap="innerHTML">
+                      {{template "icon" "edit"}}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      {{template "empty" dict "Icon" "📦" "Title" "Nothing matches" "Body" "Try clearing the filters."}}
+    {{end}}
+  </div>
+
+  {{template "pager" dict "Page" .Page "Pages" .Pages "Total" .Total "HasPrev" .HasPrev "HasNext" .HasNext
+      "Noun" "products" "Endpoint" "/inventory/rows" "PageURL" "/inventory"
+      "Target" "#inventory-results" "QueryString" .BaseQuery}}
+</div>
+{{end}}
+
+{{define "adjust_modal"}}
+{{template "modal_open" dict "Title" "Adjust stock" "Subtitle" .Product.Name "Size" "modal--md"}}
+  <div class="modal__body col">
+    <div class="cashgrid">
+      <div class="cashcell"><span>On hand</span><strong>{{qty .Product.StockQty}} {{.Product.Unit}}</strong></div>
+      <div class="cashcell"><span>Unit cost</span><strong>{{.Settings.Currency}}{{money .Product.Cost}}</strong></div>
+      <div class="cashcell"><span>Stock value</span><strong>{{.Settings.Currency}}{{money .Product.StockValue}}</strong></div>
+    </div>
+
+    <form class="col col--tight mt-3"
+          hx-post="/inventory/adjust"
+          hx-include="#inventory-filters"
+          hx-target="#inventory-results" hx-select="#inventory-results" hx-swap="outerHTML show:none">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <input type="hidden" name="product_id" value="{{.Product.ID}}">
+
+      <div class="formgrid formgrid--tight">
+        <div class="field">
+          <label for="a-kind">What happened</label>
+          <select class="select" id="a-kind" name="kind">
+            <option value="receive">Delivery received</option>
+            <option value="waste">Waste / spoilage / breakage</option>
+            <option value="adjust">Manual correction</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="a-qty">Quantity</label>
+          <input class="input" id="a-qty" name="qty" inputmode="decimal" value="1" autofocus data-autofocus required>
+          <span class="field__hint">Corrections accept a negative number</span>
+        </div>
+        <div class="field">
+          <label for="a-cost">Unit cost</label>
+          <div class="inputgroup">
+            <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+            <input class="input input--money" id="a-cost" name="unit_cost" inputmode="decimal" value="{{moneyRaw .Product.Cost}}">
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="a-note">Note</label>
+        <input class="input" id="a-note" name="note" placeholder="e.g. damaged in transit">
+      </div>
+      <button class="btn btn--primary" type="submit">Record movement</button>
+    </form>
+
+    <hr class="divider">
+
+    <form class="col col--tight"
+          hx-post="/inventory/count"
+          hx-include="#inventory-filters"
+          hx-target="#inventory-results" hx-select="#inventory-results" hx-swap="outerHTML show:none">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <input type="hidden" name="product_id" value="{{.Product.ID}}">
+      <span class="label">Physical stock count</span>
+      <div class="inputgroup">
+        <span class="inputgroup__prefix">Counted</span>
+        <input class="input input--money" name="counted" inputmode="decimal" value="{{qty .Product.StockQty}}">
+        <button class="btn" type="submit">Set to counted</button>
+      </div>
+      <span class="field__hint">The difference is written to the ledger as a stock count.</span>
+    </form>
+  </div>
+  <div class="modal__foot">
+    <a class="btn btn--ghost btn--sm" href="/inventory/movements?product={{.Product.ID}}">View history</a>
+    <span class="spacer"></span>
+    <button type="button" class="btn" data-close-modal>Close</button>
+  </div>
+{{template "modal_close"}}
+{{end}}

@@ -86,9 +86,12 @@ func (s *Server) routes() {
 
 	// --- shifts ---
 	s.mux.HandleFunc("GET /shifts", s.protect(s.getShifts))
+	s.mux.HandleFunc("GET /shifts/open", s.protect(s.getOpenShiftForm))
 	s.mux.HandleFunc("POST /shifts/open", s.protect(s.postOpenShift))
 	s.mux.HandleFunc("GET /shifts/{id}", s.protect(s.getShift))
+	s.mux.HandleFunc("GET /shifts/{id}/close", s.protect(s.getCloseShiftForm))
 	s.mux.HandleFunc("POST /shifts/{id}/close", s.protect(s.postCloseShift))
+	s.mux.HandleFunc("GET /shifts/{id}/cash", s.protect(s.getCashForm))
 	s.mux.HandleFunc("POST /shifts/{id}/cash", s.protect(s.postCashMovement))
 
 	// --- sales history ---
@@ -126,6 +129,7 @@ func (s *Server) routes() {
 	// --- inventory ---
 	s.mux.HandleFunc("GET /inventory", s.protect(s.getInventory))
 	s.mux.HandleFunc("GET /inventory/rows", s.protect(s.getInventoryRows))
+	s.mux.HandleFunc("GET /inventory/adjust", s.protect(s.getAdjustForm))
 	s.mux.HandleFunc("POST /inventory/adjust", s.protect(s.postAdjustStock))
 	s.mux.HandleFunc("POST /inventory/count", s.protect(s.postCountStock))
 	s.mux.HandleFunc("GET /inventory/movements", s.protect(s.getMovements))

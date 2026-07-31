@@ -1,0 +1,203 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Shifts">
+    <div class="page__head">
+      <div>
+        <h2>Shifts &amp; cash drawer</h2>
+        <p>Open a drawer before taking payments, and count it down at the end.</p>
+      </div>
+      <span class="spacer"></span>
+      {{if not .Current}}
+        <button class="btn btn--primary" hx-get="/shifts/open" hx-target="#modal-host" hx-swap="innerHTML">
+          {{template "icon" "wallet"}} Open a shift
+        </button>
+      {{end}}
+    </div>
+
+    {{template "shift_state" .}}
+
+    <div class="card">
+      <div class="card__head"><h3>Shift history</h3></div>
+      <div class="card__body card__body--flush">
+        {{if .Shifts}}
+          <div class="tablewrap">
+            <table class="table">
+              <thead>
+                <tr><th>Cashier</th><th>Opened</th><th>Closed</th><th class="num">Sales</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Over / short</th><th class="shrink"></th></tr>
+              </thead>
+              <tbody>
+                {{range .Shifts}}
+                  <tr>
+                    <td><strong>{{.UserName}}</strong>{{if .IsOpen}} <span class="badge" data-tone="ok">Open</span>{{end}}</td>
+                    <td class="small muted nowrap">{{datetime .OpenedAt}}</td>
+                    <td class="small muted nowrap">{{if .ClosedAt}}{{datetime (ptrTime .ClosedAt)}}{{else}}—{{end}}</td>
+                    <td class="num">{{$.Settings.Currency}}{{money .SalesTotal}}<div class="tiny faint">{{.SaleCount}} sales</div></td>
+                    <td class="num muted">{{$.Settings.Currency}}{{money .ExpectedCash}}</td>
+                    <td class="num">{{if .IsOpen}}—{{else}}{{$.Settings.Currency}}{{money .CountedCash}}{{end}}</td>
+                    <td class="num">
+                      {{if .IsOpen}}<span class="faint">—</span>
+                      {{else if gt (cents .OverShort) 0}}<span class="money--pos">+{{$.Settings.Currency}}{{money .OverShort}}</span>
+                      {{else if lt (cents .OverShort) 0}}<span class="money--neg">{{$.Settings.Currency}}{{money .OverShort}}</span>
+                      {{else}}<span class="badge" data-tone="ok">Balanced</span>{{end}}
+                    </td>
+                    <td class="shrink"><a class="btn btn--sm" href="/shifts/{{.ID}}" preload>Open</a></td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{else}}
+          {{template "empty" dict "Icon" "💰" "Title" "No shifts recorded yet"}}
+        {{end}}
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "shift_state"}}
+<div id="shift-state">
+  {{if .Current}}
+    <div class="card">
+      <div class="card__head">
+        <h3>Your open shift</h3>
+        <span class="badge" data-tone="ok"><span class="badge__dot"></span>Running {{dur .Current.Duration}}</span>
+        <span class="spacer"></span>
+        <button class="btn btn--sm" hx-get="/shifts/{{.Current.ID}}/cash?kind=in" hx-target="#modal-host" hx-swap="innerHTML">Cash in</button>
+        <button class="btn btn--sm" hx-get="/shifts/{{.Current.ID}}/cash?kind=out" hx-target="#modal-host" hx-swap="innerHTML">Cash out</button>
+        <button class="btn btn--sm" hx-get="/shifts/{{.Current.ID}}/cash?kind=drop" hx-target="#modal-host" hx-swap="innerHTML">Safe drop</button>
+        <button class="btn btn--sm btn--primary" hx-get="/shifts/{{.Current.ID}}/close" hx-target="#modal-host" hx-swap="innerHTML">Close shift</button>
+      </div>
+      <div class="card__body">
+        <div class="cashgrid">
+          <div class="cashcell"><span>Opening float</span><strong>{{.Settings.Currency}}{{money .Current.OpeningFloat}}</strong></div>
+          <div class="cashcell"><span>Cash sales</span><strong>{{.Settings.Currency}}{{money .Current.CashSales}}</strong></div>
+          <div class="cashcell"><span>Card</span><strong>{{.Settings.Currency}}{{money .Current.CardSales}}</strong></div>
+          <div class="cashcell"><span>Other tenders</span><strong>{{.Settings.Currency}}{{money .Current.OtherSales}}</strong></div>
+          <div class="cashcell"><span>Cash in</span><strong>{{.Settings.Currency}}{{money .Current.CashIn}}</strong></div>
+          <div class="cashcell"><span>Cash out</span><strong>{{.Settings.Currency}}{{money .Current.CashOut}}</strong></div>
+          <div class="cashcell"><span>Refunds (cash)</span><strong>{{.Settings.Currency}}{{money .Current.RefundsCash}}</strong></div>
+          <div class="cashcell" data-tone="over"><span>Expected in drawer</span><strong>{{.Settings.Currency}}{{money .Current.ExpectedCash}}</strong></div>
+        </div>
+
+        {{if .Movements}}
+          <h4 class="mt-4 small bold">Drawer movements</h4>
+          <div class="tablewrap mt-2">
+            <table class="table">
+              <thead><tr><th>When</th><th>Type</th><th>Reason</th><th class="num">Amount</th></tr></thead>
+              <tbody>
+                {{range .Movements}}
+                  <tr>
+                    <td class="small muted nowrap">{{timeOnly .CreatedAt}}</td>
+                    <td><span class="badge" data-tone="{{if eq .Kind "in"}}ok{{else}}low{{end}}">{{title .Kind}}</span></td>
+                    <td class="small muted">{{.Reason}}</td>
+                    <td class="num {{if eq .Kind "in"}}money--pos{{else}}money--neg{{end}}">
+                      {{if eq .Kind "in"}}+{{else}}−{{end}}{{$.Settings.Currency}}{{money .Amount}}
+                    </td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{end}}
+      </div>
+    </div>
+  {{else}}
+    <div class="card">
+      <div class="card__body">
+        {{template "empty" dict "Icon" "🔒" "Title" "No shift open" "Body" "Open a shift with your starting float so cash can be reconciled at the end of the day."}}
+      </div>
+    </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "open_shift_modal"}}
+{{template "modal_open" dict "Title" "Open a shift" "Subtitle" "Count the float you are starting with" "Size" "modal--sm"}}
+  <form hx-post="/shifts/open" hx-swap="none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body">
+      <div class="field">
+        <label for="float">Opening float</label>
+        <div class="inputgroup">
+          <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+          <input class="input input--money input--lg" id="float" name="opening_float"
+                 inputmode="decimal" value="100.00" autofocus data-autofocus>
+        </div>
+        <span class="field__hint">The cash already in the drawer before the first sale.</span>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Open shift</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "cash_modal"}}
+{{template "modal_open" dict "Title" .KindLabel "Subtitle" "Recorded against the open drawer" "Size" "modal--sm"}}
+  <form hx-post="/shifts/{{.Shift.ID}}/cash"
+        hx-target="#shift-state" hx-select="#shift-state" hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <input type="hidden" name="kind" value="{{.Kind}}">
+    <div class="modal__body col">
+      <div class="field">
+        <label for="cash-amount">Amount</label>
+        <div class="inputgroup">
+          <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+          <input class="input input--money input--lg" id="cash-amount" name="amount"
+                 inputmode="decimal" placeholder="0.00" autofocus data-autofocus required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="cash-reason">Reason</label>
+        <input class="input" id="cash-reason" name="reason" list="cash-reasons"
+               placeholder="{{if eq .Kind "in"}}e.g. change from the bank{{else}}e.g. paid the window cleaner{{end}}">
+        <datalist id="cash-reasons">
+          <option value="Change from the bank"><option value="Supplier paid in cash">
+          <option value="Petty cash"><option value="Banked"><option value="Correction">
+        </datalist>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Record {{lower .KindLabel}}</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "close_shift_modal"}}
+{{template "modal_open" dict "Title" "Close the shift" "Subtitle" "Count the drawer, then confirm" "Size" "modal--sm"}}
+  <form hx-post="/shifts/{{.Shift.ID}}/close" hx-swap="none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body col">
+      <div class="cashgrid">
+        <div class="cashcell"><span>Opening float</span><strong>{{.Settings.Currency}}{{money .Shift.OpeningFloat}}</strong></div>
+        <div class="cashcell"><span>Cash taken</span><strong>{{.Settings.Currency}}{{money .Shift.CashSales}}</strong></div>
+        <div class="cashcell"><span>Expected</span><strong>{{.Settings.Currency}}{{money .Shift.ExpectedCash}}</strong></div>
+      </div>
+      <div class="field">
+        <label for="counted">Counted cash in the drawer</label>
+        <div class="inputgroup">
+          <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+          <input class="input input--money input--lg" id="counted" name="counted_cash"
+                 inputmode="decimal" value="{{moneyRaw .Shift.ExpectedCash}}" autofocus data-autofocus>
+        </div>
+      </div>
+      <div class="field">
+        <label for="shift-notes">Notes</label>
+        <textarea class="textarea" id="shift-notes" name="notes" rows="2" placeholder="Anything worth recording about this shift"></textarea>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Close shift</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}

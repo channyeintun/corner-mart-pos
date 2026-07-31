@@ -1,0 +1,118 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Customers">
+    <div class="page__head">
+      <div>
+        <h2>Customers</h2>
+        <p>Optional loyalty records. Attach one at the till to award points.</p>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn btn--primary" onclick="document.getElementById('cust-name').focus()">
+        {{template "icon" "user-plus"}} Add a customer
+      </button>
+    </div>
+
+    <div class="grid grid--2">
+      <div class="card">
+        <div class="card__head">
+          <h3>Members</h3>
+          <span class="spacer"></span>
+          <div class="searchbox" style="width: 14rem">
+            {{template "icon" "search"}}
+            <input type="search" class="input" name="q" value="{{.Query}}" placeholder="Name or phone"
+                   hx-get="/customers"
+                   hx-trigger="input changed delay:200ms, search"
+                   hx-target="#customer-list" hx-select="#customer-list" hx-swap="outerHTML show:none"
+                   hx-push-url="true">
+          </div>
+        </div>
+        <div class="card__body card__body--flush">
+          {{template "customer_list" .}}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h3>Add a customer</h3></div>
+        <div class="card__body">
+          <form class="col"
+                hx-post="/customers"
+                hx-target="#customer-list" hx-select="#customer-list" hx-swap="outerHTML show:none"
+                hx-on::after-request="this.reset()">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <div class="formgrid formgrid--tight">
+              <div class="field span-2"><label for="cust-name">Name</label><input class="input" id="cust-name" name="name" required></div>
+              <div class="field"><label for="cust-phone">Phone</label><input class="input" id="cust-phone" name="phone" inputmode="tel"></div>
+              <div class="field"><label for="cust-email">Email</label><input class="input" id="cust-email" name="email" type="email"></div>
+              <div class="field span-2"><label for="cust-notes">Notes</label><input class="input" id="cust-notes" name="notes"></div>
+            </div>
+            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add customer</button>
+          </form>
+
+          <hr class="divider mt-4">
+          <p class="small muted mt-3">
+            Points are awarded automatically at checkout, at
+            <strong>{{.Settings.LoyaltyRate}}</strong> point{{if ne .Settings.LoyaltyRate 1.0}}s{{end}}
+            per {{.Settings.Currency}}1 spent. Change the rate in Settings.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "customer_list"}}
+<div id="customer-list">
+  {{if .Customers}}
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Customer</th><th>Contact</th><th class="num">Visits</th><th class="num">Spend</th><th class="num">Points</th><th class="shrink"></th></tr></thead>
+        <tbody>
+          {{range .Customers}}
+            <tr>
+              <td>
+                <div class="row row--tight">
+                  <span class="avatar">{{initials .Name}}</span>
+                  <div>
+                    <strong>{{.Name}}</strong>
+                    {{if .Notes}}<div class="tiny faint truncate">{{.Notes}}</div>{{end}}
+                  </div>
+                </div>
+              </td>
+              <td class="small muted">{{if .Phone}}{{.Phone}}{{end}}{{if and .Phone .Email}}<br>{{end}}{{if .Email}}{{.Email}}{{end}}</td>
+              <td class="num">{{.Visits}}</td>
+              <td class="num">{{$.Settings.Currency}}{{money .Spend}}</td>
+              <td class="num">
+                <form class="row row--tight" style="justify-content: flex-end"
+                      hx-post="/customers/{{.ID}}"
+                      hx-target="#customer-list" hx-select="#customer-list" hx-swap="outerHTML show:none">
+                  <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+                  <input type="hidden" name="name" value="{{.Name}}">
+                  <input type="hidden" name="phone" value="{{.Phone}}">
+                  <input type="hidden" name="email" value="{{.Email}}">
+                  <input type="hidden" name="notes" value="{{.Notes}}">
+                  <span class="badge" data-tone="accent">{{.Points}}</span>
+                  <input class="input input--money" name="points_delta" placeholder="±" style="width: 4.5rem"
+                         inputmode="numeric" title="Adjust points and press Enter">
+                </form>
+              </td>
+              <td class="shrink">
+                {{if $.User.IsManager}}
+                  <button class="btn btn--sm btn--icon btn--danger"
+                          data-confirm="Remove {{.Name}}? Their past sales are kept."
+                          hx-post="/customers/{{.ID}}/delete"
+                          hx-target="#customer-list" hx-select="#customer-list" hx-swap="outerHTML show:none">
+                    {{template "icon" "trash"}}
+                  </button>
+                {{end}}
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    {{template "empty" dict "Icon" "👥" "Title" "No customers yet" "Body" "Loyalty is optional — add regulars here and attach them at the till."}}
+  {{end}}
+</div>
+{{end}}

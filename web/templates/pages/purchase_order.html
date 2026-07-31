@@ -1,0 +1,102 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="{{.PO.PONo}}">
+    {{template "po_detail" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "po_detail"}}
+<div id="po-detail" class="col" style="gap: var(--sp-5)">
+  <div class="page__head">
+    <div>
+      <div class="row row--tight">
+        <a href="/purchasing" class="btn btn--ghost btn--icon btn--sm" preload>{{template "icon" "arrow-left"}}</a>
+        <h2>{{.PO.PONo}}</h2>
+        {{template "postatus" .PO}}
+      </div>
+      <p>
+        {{.PO.SupplierName}} · raised {{date .PO.CreatedAt}} by {{.PO.UserName}}
+        {{if .PO.ExpectedAt}} · expected {{date (ptrTime .PO.ExpectedAt)}}{{end}}
+      </p>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn" data-print>{{template "icon" "print"}} Print</button>
+    {{if .PO.IsOpen}}
+      <button class="btn btn--danger"
+              data-confirm="Cancel {{.PO.PONo}}?"
+              hx-post="/purchasing/{{.PO.ID}}/cancel"
+              hx-target="#po-detail" hx-select="#po-detail" hx-swap="outerHTML show:none">Cancel order</button>
+    {{end}}
+  </div>
+
+  {{if .PO.Notes}}<p class="muted small">{{.PO.Notes}}</p>{{end}}
+
+  <form hx-post="/purchasing/{{.PO.ID}}/receive"
+        hx-target="#po-detail" hx-select="#po-detail" hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+
+    <div class="card">
+      <div class="card__head">
+        <h3>Order lines</h3>
+        <span class="spacer"></span>
+        <span class="small muted">Order value {{.Settings.Currency}}{{money .PO.Total}}</span>
+      </div>
+      <div class="card__body card__body--flush">
+        <div class="tablewrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th class="num">Ordered</th>
+                <th class="num">Received</th>
+                <th class="num">Outstanding</th>
+                <th class="num">Unit cost</th>
+                <th class="num">Line total</th>
+                {{if .PO.IsOpen}}<th class="num">Receiving now</th>{{end}}
+              </tr>
+            </thead>
+            <tbody>
+              {{range .PO.Items}}
+                <tr>
+                  <td>
+                    <a href="/products/{{.ProductID}}" preload>{{.Name}}</a>
+                    <div class="tiny faint">{{.SKU}} · per {{.Unit}}</div>
+                    <input type="hidden" name="item_id" value="{{.ID}}">
+                  </td>
+                  <td class="num">{{qty .QtyOrdered}}</td>
+                  <td class="num">{{qty .QtyReceived}}</td>
+                  <td class="num {{if gt .Outstanding 0.0}}bold{{else}}faint{{end}}">{{qty .Outstanding}}</td>
+                  <td class="num" style="width: 8rem">
+                    {{if $.PO.IsOpen}}
+                      <input class="input input--money" name="unit_cost" inputmode="decimal" value="{{moneyRaw .UnitCost}}">
+                    {{else}}{{$.Settings.Currency}}{{money .UnitCost}}{{end}}
+                  </td>
+                  <td class="num">{{$.Settings.Currency}}{{money .LineTotal}}</td>
+                  {{if $.PO.IsOpen}}
+                    <td class="num" style="width: 8rem">
+                      <input class="input input--money" name="qty_received" type="number" step="any" min="0"
+                             value="{{qty .Outstanding}}">
+                    </td>
+                  {{end}}
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {{if .PO.IsOpen}}
+        <div class="card__foot">
+          <span class="small muted">Receiving updates stock and refreshes each product's cost price.</span>
+          <span class="spacer"></span>
+          <button type="submit" class="btn btn--primary">{{template "icon" "check"}} Receive delivery</button>
+        </div>
+      {{else if .PO.ReceivedAt}}
+        <div class="card__foot">
+          <span class="badge" data-tone="ok">Fully received {{date (ptrTime .PO.ReceivedAt)}}</span>
+        </div>
+      {{end}}
+    </div>
+  </form>
+</div>
+{{end}}

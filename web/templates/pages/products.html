@@ -1,0 +1,349 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Products">
+    <div class="page__head">
+      <div>
+        <h2>Products</h2>
+        <p>{{.Total}} in the catalogue{{if .Filter.Search}} matching “{{.Filter.Search}}”{{end}}</p>
+      </div>
+      <span class="spacer"></span>
+      <div class="row row--tight">
+        <a class="btn" href="/categories" preload>Categories</a>
+        <a class="btn" href="/suppliers" preload>Suppliers</a>
+        {{if .User.IsManager}}
+          <button class="btn btn--primary"
+                  hx-get="/products/new" hx-target="#modal-host" hx-swap="innerHTML">
+            {{template "icon" "plus"}} New product
+          </button>
+        {{end}}
+      </div>
+    </div>
+
+    <form class="card"
+          id="product-filters"
+          hx-get="/products/rows"
+          hx-trigger="input changed delay:200ms from:find input[type=search], change"
+          hx-target="#product-results"
+          hx-select="#product-results"
+          hx-swap="outerHTML show:none"
+          hx-push-url="true"
+          hx-replace-url="/products">
+      <div class="card__body">
+        <div class="toolbar">
+          <div class="searchbox grow">
+            {{template "icon" "search"}}
+            <input type="search" class="input" name="q" value="{{.Filter.Search}}"
+                   placeholder="Search name, SKU, or barcode  ⌘K" data-shortcut="search" autocomplete="off">
+          </div>
+
+          <select class="select" name="category" style="width: 12rem">
+            <option value="">All categories</option>
+            {{range .Categories}}
+              <option value="{{.ID}}" {{if eq $.Filter.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+
+          <select class="select" name="supplier" style="width: 12rem">
+            <option value="">All suppliers</option>
+            {{range .Suppliers}}
+              <option value="{{.ID}}" {{if eq $.Filter.SupplierID .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+
+          <select class="select" name="stock" style="width: 10rem">
+            <option value="">Any stock</option>
+            <option value="low" {{if eq .Filter.Stock "low"}}selected{{end}}>Low stock</option>
+            <option value="out" {{if eq .Filter.Stock "out"}}selected{{end}}>Out of stock</option>
+            <option value="in" {{if eq .Filter.Stock "in"}}selected{{end}}>In stock</option>
+          </select>
+
+          <select class="select" name="sort" style="width: 10rem">
+            <option value="">Name A–Z</option>
+            <option value="name_desc" {{if eq .Filter.Sort "name_desc"}}selected{{end}}>Name Z–A</option>
+            <option value="price_desc" {{if eq .Filter.Sort "price_desc"}}selected{{end}}>Price high</option>
+            <option value="price" {{if eq .Filter.Sort "price"}}selected{{end}}>Price low</option>
+            <option value="stock" {{if eq .Filter.Sort "stock"}}selected{{end}}>Stock low</option>
+            <option value="margin" {{if eq .Filter.Sort "margin"}}selected{{end}}>Best margin</option>
+            <option value="newest" {{if eq .Filter.Sort "newest"}}selected{{end}}>Newest</option>
+          </select>
+
+          <label class="check">
+            <input type="checkbox" name="archived" value="1" {{if .Filter.IncludeInactive}}checked{{end}}>
+            Show archived
+          </label>
+        </div>
+      </div>
+    </form>
+
+    {{template "product_results" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "product_results"}}
+<div id="product-results" class="card">
+  <div class="card__body card__body--flush">
+    {{if .Products}}
+      <div class="tablewrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th style="width: 2.5rem"></th>
+              <th>Product</th>
+              <th>Category</th>
+              <th class="num">Cost</th>
+              <th class="num">Price</th>
+              <th class="num">Margin</th>
+              <th class="num">Stock</th>
+              <th class="shrink"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Products}}
+              <tr {{if not .IsActive}}style="opacity: .55"{{end}}>
+                <td>{{template "favorite_button" dict "Product" .}}</td>
+                <td>
+                  <a href="/products/{{.ID}}" preload style="font-weight: 560">{{.Name}}</a>
+                  <div class="tiny faint">
+                    {{.SKU}}{{if .Barcode}} · {{.Barcode}}{{end}}
+                    {{if .IsAgeRestricted}}<span class="badge" data-tone="low">{{.MinAge}}+</span>{{end}}
+                    {{if not .IsActive}}<span class="badge">Archived</span>{{end}}
+                  </div>
+                </td>
+                <td>
+                  {{if .CategoryName}}
+                    <span class="badge" style="background: {{.CategoryColor}}1f; color: {{.CategoryColor}}">{{.CategoryName}}</span>
+                  {{else}}<span class="faint">—</span>{{end}}
+                </td>
+                <td class="num muted">{{$.Settings.Currency}}{{money .Cost}}</td>
+                <td class="num bold">{{$.Settings.Currency}}{{money .Price}}</td>
+                <td class="num">
+                  <span class="{{if gt .MarginPct 25.0}}money--pos{{end}}">{{pct .MarginPct}}</span>
+                  <div class="tiny faint">{{$.Settings.Currency}}{{money .Margin}}</div>
+                </td>
+                <td class="num">{{template "stockbadge" .}}</td>
+                <td class="shrink">
+                  <div class="table__actions">
+                    {{if $.User.IsManager}}
+                      <button class="btn btn--sm btn--icon" title="Edit"
+                              hx-get="/products/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML">
+                        {{template "icon" "edit"}}
+                      </button>
+                      <button class="btn btn--sm btn--icon {{if .IsActive}}btn--danger{{end}}"
+                              title="{{if .IsActive}}Archive{{else}}Restore{{end}}"
+                              hx-post="/products/{{.ID}}/archive"
+                              hx-vals='{"active": "{{if .IsActive}}0{{else}}1{{end}}"}'
+                              hx-include="#product-filters"
+                              hx-target="#product-results" hx-select="#product-results"
+                              hx-swap="outerHTML show:none">
+                        {{if .IsActive}}{{template "icon" "trash"}}{{else}}{{template "icon" "refresh"}}{{end}}
+                      </button>
+                    {{end}}
+                  </div>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      {{template "empty" dict "Icon" "📦" "Title" "No products match" "Body" "Adjust the filters, or add your first product to get selling."}}
+    {{end}}
+  </div>
+
+  {{template "pager" dict "Page" .Page "Pages" .Pages "Total" .Total "HasPrev" .HasPrev "HasNext" .HasNext
+      "Noun" "products" "Endpoint" "/products/rows" "PageURL" "/products"
+      "Target" "#product-results" "QueryString" .BaseQuery}}
+</div>
+{{end}}
+
+{{define "favorite_button"}}
+<button type="button" class="btn btn--ghost btn--icon btn--sm"
+        id="fav-{{.Product.ID}}"
+        title="{{if .Product.IsFavorite}}Pinned to the register{{else}}Pin to the register grid{{end}}"
+        style="color: {{if .Product.IsFavorite}}var(--warn){{else}}var(--text-faint){{end}}"
+        hx-post="/products/{{.Product.ID}}/favorite"
+        hx-target="#fav-{{.Product.ID}}"
+        hx-select="#fav-{{.Product.ID}}"
+        hx-swap="outerHTML show:none">
+  {{template "icon" "star"}}
+</button>
+{{end}}
+
+{{define "product_form"}}
+{{template "modal_open" dict "Title" (ternary .IsNew "New product" "Edit product") "Subtitle" .Product.SKU}}
+  <form hx-post="{{if .IsNew}}/products{{else}}/products/{{.Product.ID}}{{end}}"
+        hx-include="#product-filters"
+        hx-target="#product-results"
+        hx-select="#product-results"
+        hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+
+    <div class="modal__body">
+      <div class="formgrid">
+        <div class="field span-2">
+          <label for="p-name">Product name</label>
+          <input class="input" id="p-name" name="name" value="{{.Product.Name}}" required autofocus data-autofocus>
+        </div>
+        <div class="field">
+          <label for="p-emoji">Tile icon</label>
+          <input class="input" id="p-emoji" name="emoji" value="{{.Product.Emoji}}" maxlength="4" placeholder="🥤">
+          <span class="field__hint">Shown on the register grid</span>
+        </div>
+
+        <div class="field">
+          <label for="p-sku">SKU</label>
+          <input class="input" id="p-sku" name="sku" value="{{.Product.SKU}}" required>
+        </div>
+        <div class="field">
+          <label for="p-barcode">Barcode</label>
+          <input class="input" id="p-barcode" name="barcode" value="{{.Product.Barcode}}" inputmode="numeric">
+        </div>
+        <div class="field">
+          <label for="p-unit">Unit</label>
+          <input class="input" id="p-unit" name="unit" value="{{default "ea" .Product.Unit}}" list="unit-options">
+          <datalist id="unit-options">
+            <option value="ea"><option value="pk"><option value="kg"><option value="g"><option value="L"><option value="ml">
+          </datalist>
+        </div>
+
+        <div class="field">
+          <label for="p-category">Category</label>
+          <select class="select" id="p-category" name="category_id">
+            <option value="0">Uncategorised</option>
+            {{range .Categories}}
+              <option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="field">
+          <label for="p-supplier">Supplier</label>
+          <select class="select" id="p-supplier" name="supplier_id">
+            <option value="0">None</option>
+            {{range .Suppliers}}
+              <option value="{{.ID}}" {{if eq $.Product.SupplierID .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="field">
+          <label for="p-tax">Tax rate</label>
+          <select class="select" id="p-tax" name="tax_rate_id">
+            <option value="0">No tax</option>
+            {{range .TaxRates}}
+              <option value="{{.ID}}" {{if eq $.Product.TaxRateID .ID}}selected{{end}}>{{.Name}} ({{.Percent}}%)</option>
+            {{end}}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="p-cost">Cost price</label>
+          <div class="inputgroup">
+            <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+            <input class="input input--money" id="p-cost" name="cost" inputmode="decimal" value="{{moneyRaw .Product.Cost}}">
+          </div>
+        </div>
+        <div class="field">
+          <label for="p-price">Retail price</label>
+          <div class="inputgroup">
+            <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+            <input class="input input--money" id="p-price" name="price" inputmode="decimal" value="{{moneyRaw .Product.Price}}">
+          </div>
+        </div>
+        <div class="field">
+          <label>Margin</label>
+          <output class="input" id="margin-preview" style="background: var(--surface-3)">{{pct .Product.MarginPct}}</output>
+        </div>
+
+        <div class="field">
+          <label for="p-reorder">Reorder level</label>
+          <input class="input" id="p-reorder" name="reorder_level" inputmode="decimal" value="{{qty .Product.ReorderLevel}}">
+          <span class="field__hint">Flagged as low at or below this</span>
+        </div>
+        <div class="field">
+          <label for="p-reorderqty">Reorder quantity</label>
+          <input class="input" id="p-reorderqty" name="reorder_qty" inputmode="decimal" value="{{qty .Product.ReorderQty}}">
+          <span class="field__hint">Suggested on purchase orders</span>
+        </div>
+        {{if .IsNew}}
+          <div class="field">
+            <label for="p-opening">Opening stock</label>
+            <input class="input" id="p-opening" name="opening_stock" inputmode="decimal" value="0">
+            <span class="field__hint">Booked into the stock ledger</span>
+          </div>
+        {{else}}
+          <div class="field">
+            <label>On hand</label>
+            <output class="input" style="background: var(--surface-3)">{{qty .Product.StockQty}} {{.Product.Unit}}</output>
+            <span class="field__hint">Change it from Inventory</span>
+          </div>
+        {{end}}
+      </div>
+
+      <hr class="divider mt-4">
+
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Track stock</strong>
+          <span>Turn off for services and open keys that never run out</span>
+        </div>
+        <label class="check"><input type="checkbox" name="track_stock" value="1" {{if .Product.TrackStock}}checked{{end}}></label>
+      </div>
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Ask for a price at the till</strong>
+          <span>For miscellaneous or weighed items</span>
+        </div>
+        <label class="check"><input type="checkbox" name="is_open_price" value="1" {{if .Product.IsOpenPrice}}checked{{end}}></label>
+      </div>
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Age restricted</strong>
+          <span>Prompts the cashier to check ID</span>
+        </div>
+        <div class="row row--tight">
+          <input class="input" name="min_age" style="width: 5rem" inputmode="numeric"
+                 value="{{if .Product.MinAge}}{{.Product.MinAge}}{{else}}{{.Settings.DefaultMinAge}}{{end}}">
+          <label class="check"><input type="checkbox" name="is_age_restricted" value="1" {{if .Product.IsAgeRestricted}}checked{{end}}></label>
+        </div>
+      </div>
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Pin to the register grid</strong>
+          <span>Appears under Favourites at the till</span>
+        </div>
+        <label class="check"><input type="checkbox" name="is_favorite" value="1" {{if .Product.IsFavorite}}checked{{end}}></label>
+      </div>
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Active</strong>
+          <span>Archived products cannot be sold</span>
+        </div>
+        <label class="check"><input type="checkbox" name="is_active" value="1" {{if or .IsNew .Product.IsActive}}checked{{end}}></label>
+      </div>
+    </div>
+
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">{{if .IsNew}}Create product{{else}}Save changes{{end}}</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+
+<script>
+(function () {
+  const cost = document.getElementById('p-cost');
+  const price = document.getElementById('p-price');
+  const out = document.getElementById('margin-preview');
+  if (!cost || !price || !out) return;
+  function update() {
+    const c = parseFloat(cost.value) || 0;
+    const p = parseFloat(price.value) || 0;
+    out.textContent = p > 0 ? (((p - c) / p) * 100).toFixed(1) + '%' : '—';
+  }
+  cost.addEventListener('input', update);
+  price.addEventListener('input', update);
+  update();
+})();
+</script>
+{{end}}

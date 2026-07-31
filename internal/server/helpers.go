@@ -37,6 +37,7 @@ func (s *Server) view(r *http.Request, data map[string]any) map[string]any {
 	data["Now"] = time.Now()
 	data["Path"] = r.URL.Path
 	data["Query"] = r.URL.Query()
+	data["BaseQuery"] = baseQuery(r)
 	if _, ok := data["Nav"]; !ok {
 		data["Nav"] = navKey(r.URL.Path)
 	}
@@ -255,6 +256,14 @@ func formBool(r *http.Request, name string) bool {
 // formString reads and trims a text field.
 func formString(r *http.Request, name string) string {
 	return strings.TrimSpace(r.PostFormValue(name))
+}
+
+// baseQuery re-encodes the request's query string without the page number, so
+// paging links can append their own without piling up duplicates.
+func baseQuery(r *http.Request) string {
+	values := r.URL.Query()
+	values.Del("page")
+	return values.Encode()
 }
 
 // parseInt reads an integer from an arbitrary string.

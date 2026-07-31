@@ -1,0 +1,153 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Purchasing">
+    <div class="page__head">
+      <div>
+        <h2>Purchasing</h2>
+        <p>Raise orders with your wholesalers and book the delivery straight into stock.</p>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn btn--primary" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML">
+        {{template "icon" "plus"}} New purchase order
+      </button>
+    </div>
+
+    {{if .LowStock}}
+      <div class="card">
+        <div class="card__head">
+          <h3>{{len .LowStock}} products need reordering</h3>
+          <span class="spacer"></span>
+          <button class="btn btn--sm" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML">Build an order</button>
+        </div>
+        <div class="card__body card__body--flush">
+          <div class="tablewrap">
+            <table class="table">
+              <thead><tr><th>Product</th><th>Supplier</th><th class="num">On hand</th><th class="num">Reorder at</th><th class="num">Suggested</th><th class="num">Est. cost</th></tr></thead>
+              <tbody>
+                {{range .LowStock}}
+                  <tr>
+                    <td><a href="/products/{{.ID}}" preload>{{.Emoji}} {{.Name}}</a><div class="tiny faint">{{.SKU}}</div></td>
+                    <td class="small muted">{{default "—" .SupplierName}}</td>
+                    <td class="num">{{template "stockbadge" .}}</td>
+                    <td class="num faint">{{qty .ReorderLevel}}</td>
+                    <td class="num bold">{{qty (orderQty .)}}</td>
+                    <td class="num muted">{{$.Settings.Currency}}{{money (mulMoney .Cost (orderQty .))}}</td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    {{end}}
+
+    <div class="card">
+      <div class="card__head">
+        <h3>Purchase orders</h3>
+        <span class="spacer"></span>
+        <div class="chiprow">
+          {{range $s := list "" "open" "received" "cancelled"}}
+            <a class="chip" data-active="{{eq $.Status $s}}" href="/purchasing{{if $s}}?status={{$s}}{{end}}" preload>
+              {{if eq $s ""}}All{{else}}{{title $s}}{{end}}
+            </a>
+          {{end}}
+        </div>
+      </div>
+      <div class="card__body card__body--flush">
+        {{if .Orders}}
+          <div class="tablewrap">
+            <table class="table">
+              <thead><tr><th>Order</th><th>Supplier</th><th>Raised</th><th>Expected</th><th>Status</th><th class="num">Value</th><th class="shrink"></th></tr></thead>
+              <tbody>
+                {{range .Orders}}
+                  <tr>
+                    <td><strong>{{.PONo}}</strong></td>
+                    <td>{{.SupplierName}}</td>
+                    <td class="small muted nowrap">{{date .CreatedAt}}</td>
+                    <td class="small muted nowrap">{{if .ExpectedAt}}{{date (ptrTime .ExpectedAt)}}{{else}}—{{end}}</td>
+                    <td>{{template "postatus" .}}</td>
+                    <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
+                    <td class="shrink"><a class="btn btn--sm" href="/purchasing/{{.ID}}" preload>Open</a></td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        {{else}}
+          {{template "empty" dict "Icon" "🚚" "Title" "No purchase orders yet" "Body" "Raise one and receiving the delivery will update stock and costs for you."}}
+        {{end}}
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "po_form"}}
+{{template "modal_open" dict "Title" "New purchase order" "Subtitle" "Quantities are pre-filled from your reorder levels"}}
+  <form hx-post="/purchasing" hx-swap="none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body">
+      <div class="formgrid">
+        <div class="field">
+          <label for="po-supplier">Supplier</label>
+          <select class="select" id="po-supplier" name="supplier_id"
+                  hx-get="/purchasing/new/lines"
+                  hx-trigger="change"
+                  hx-target="#po-lines" hx-select="#po-lines" hx-swap="outerHTML show:none">
+            {{range .Suppliers}}
+              <option value="{{.ID}}" {{if eq $.SupplierID .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="field">
+          <label for="po-expected">Expected delivery</label>
+          <input class="input" id="po-expected" type="date" name="expected_at" value="{{.Expected}}">
+        </div>
+        <div class="field span-2">
+          <label for="po-notes">Notes</label>
+          <input class="input" id="po-notes" name="notes" placeholder="Anything the supplier should know">
+        </div>
+      </div>
+
+      {{template "po_lines" .}}
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Raise order</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "po_lines"}}
+<div id="po-lines" class="mt-4">
+  {{if .Lines}}
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Order qty</th><th class="num">Unit cost</th></tr></thead>
+        <tbody>
+          {{range .Lines}}
+            <tr>
+              <td>
+                {{.Emoji}} {{.Name}}
+                <div class="tiny faint">{{.SKU}}</div>
+                <input type="hidden" name="product_id" value="{{.ID}}">
+              </td>
+              <td class="num">{{qty .StockQty}}</td>
+              <td class="num" style="width: 7rem">
+                <input class="input input--money" name="qty" type="number" step="any" min="0" value="{{qty (orderQty .)}}">
+              </td>
+              <td class="num" style="width: 8rem">
+                <input class="input input--money" name="unit_cost" inputmode="decimal" value="{{moneyRaw .Cost}}">
+              </td>
+            </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  {{else}}
+    {{template "empty" dict "Icon" "✅" "Title" "Nothing to reorder from this supplier" "Body" "Everything they supply is above its reorder level. Pick another supplier, or set reorder levels on the products you want tracked."}}
+  {{end}}
+</div>
+{{end}}

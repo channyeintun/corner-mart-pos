@@ -1,0 +1,223 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page" data-page-title="Settings">
+    <div class="page__head">
+      <div>
+        <h2>Settings</h2>
+        <p>Shop details, tax, tenders, and the receipt.</p>
+      </div>
+      <span class="spacer"></span>
+      {{if .User.IsAdmin}}<a class="btn" href="/staff" preload>{{template "icon" "users"}} Staff</a>{{end}}
+    </div>
+
+    {{template "settings_state" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "settings_state"}}
+<div id="settings-state" class="col" style="gap: var(--sp-5)">
+
+  {{if .SeedNeeded}}
+    <div class="card">
+      <div class="card__body">
+        <div class="row row--wrap">
+          <div>
+            <strong>Your catalogue is empty.</strong>
+            <p class="small muted">Load a starter convenience-store assortment — around 70 products with barcodes, categories, and suppliers — so you can try the till straight away.</p>
+          </div>
+          <span class="spacer"></span>
+          <form hx-post="/settings/seed" hx-swap="none">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <label class="check"><input type="checkbox" name="with_history" value="1"> with sample sales history</label>
+            <button class="btn btn--primary mt-2" type="submit">Load starter catalogue</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  {{end}}
+
+  <form class="card"
+        hx-post="/settings"
+        hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="card__head"><h3>Store</h3></div>
+    <div class="card__body">
+      <div class="formgrid">
+        <div class="field span-2"><label for="store_name">Store name</label><input class="input" id="store_name" name="store_name" value="{{.Settings.StoreName}}"></div>
+        <div class="field"><label for="store_phone">Phone</label><input class="input" id="store_phone" name="store_phone" value="{{.Settings.StorePhone}}"></div>
+        <div class="field span-2"><label for="store_address">Address</label><input class="input" id="store_address" name="store_address" value="{{.Settings.StoreAddress}}"></div>
+        <div class="field"><label for="store_tax_id">Tax ID</label><input class="input" id="store_tax_id" name="store_tax_id" value="{{.Settings.StoreTaxID}}"></div>
+
+        <div class="field"><label for="currency_symbol">Currency symbol</label><input class="input" id="currency_symbol" name="currency_symbol" value="{{.Settings.Currency}}" maxlength="4"></div>
+        <div class="field"><label for="currency_code">Currency code</label><input class="input" id="currency_code" name="currency_code" value="{{.Settings.CurrencyCode}}" maxlength="4"></div>
+        <div class="field"><label for="receipt_prefix">Receipt prefix</label><input class="input" id="receipt_prefix" name="receipt_prefix" value="{{.Settings.ReceiptPrefix}}" maxlength="4"></div>
+
+        <div class="field"><label for="loyalty">Loyalty points per {{.Settings.Currency}}1</label><input class="input" id="loyalty" name="loyalty_points_per_unit" value="{{.Settings.LoyaltyRate}}" inputmode="decimal"></div>
+        <div class="field"><label for="minage">Default minimum age</label><input class="input" id="minage" name="default_min_age" value="{{.Settings.DefaultMinAge}}" inputmode="numeric"></div>
+      </div>
+
+      <hr class="divider mt-4">
+
+      <div class="formgrid mt-3">
+        <div class="field span-2"><label for="receipt_header">Receipt header</label><input class="input" id="receipt_header" name="receipt_header" value="{{.Settings.ReceiptHeader}}" placeholder="Printed under the shop details"></div>
+        <div class="field span-2"><label for="receipt_footer">Receipt footer</label><input class="input" id="receipt_footer" name="receipt_footer" value="{{.Settings.ReceiptFooter}}"></div>
+      </div>
+
+      <hr class="divider mt-4">
+
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Prices include tax</strong>
+          <span>Turn on where shelf prices are tax-inclusive; tax is then extracted from the total instead of added on top</span>
+        </div>
+        <label class="check"><input type="checkbox" name="tax_inclusive" value="1" {{if .Settings.TaxInclusive}}checked{{end}}></label>
+      </div>
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Require an open shift to take payments</strong>
+          <span>Keeps the cash drawer reconcilable</span>
+        </div>
+        <label class="check"><input type="checkbox" name="require_shift" value="1" {{if .Settings.RequireShift}}checked{{end}}></label>
+      </div>
+      <div class="switchrow">
+        <div class="switchrow__text">
+          <strong>Low stock alerts</strong>
+          <span>Shows the reorder badge in the sidebar</span>
+        </div>
+        <label class="check"><input type="checkbox" name="low_stock_alert" value="1" {{if .Settings.LowStockAlert}}checked{{end}}></label>
+      </div>
+    </div>
+    <div class="card__foot">
+      <span class="small muted">Changes apply immediately across the app.</span>
+      <span class="spacer"></span>
+      <button class="btn btn--primary" type="submit">Save settings</button>
+    </div>
+  </form>
+
+  <div class="grid grid--2">
+    <div class="card">
+      <div class="card__head"><h3>Tax rates</h3></div>
+      <div class="card__body card__body--flush">
+        <div class="tablewrap">
+          <table class="table">
+            <thead><tr><th>Name</th><th class="num">Rate</th><th>Default</th><th class="shrink"></th></tr></thead>
+            <tbody>
+              {{range .TaxRates}}
+                <tr>
+                  <td>{{.Name}}</td>
+                  <td class="num">{{.Percent}}%</td>
+                  <td>{{if .IsDefault}}<span class="badge" data-tone="ok">Default</span>{{end}}</td>
+                  <td class="shrink">
+                    <button class="btn btn--sm btn--icon btn--danger"
+                            data-confirm="Delete {{.Name}}? Products using it fall back to no tax."
+                            hx-post="/settings/tax/{{.ID}}/delete"
+                            hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none">
+                      {{template "icon" "trash"}}
+                    </button>
+                  </td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card__foot">
+        <form class="toolbar full"
+              hx-post="/settings/tax"
+              hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none"
+              hx-on::after-request="this.reset()">
+          <input type="hidden" name="_csrf" value="{{.CSRF}}">
+          <input class="input grow" name="name" placeholder="Rate name" required>
+          <div class="inputgroup" style="width: 7rem">
+            <input class="input input--money" name="rate" placeholder="0" inputmode="decimal" required>
+            <span class="inputgroup__prefix" style="border: 1px solid var(--line-strong); border-left: 0; border-radius: 0 var(--r-md) var(--r-md) 0">%</span>
+          </div>
+          <label class="check"><input type="checkbox" name="is_default" value="1"> Default</label>
+          <button class="btn btn--primary btn--sm" type="submit">Add</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card__head"><h3>Payment methods</h3></div>
+      <div class="card__body card__body--flush">
+        <div class="tablewrap">
+          <table class="table">
+            <thead><tr><th>Name</th><th>Code</th><th>Type</th><th>Active</th><th class="shrink"></th></tr></thead>
+            <tbody>
+              {{range .Methods}}
+                <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
+                  <td>{{.Name}}</td>
+                  <td><code class="tiny">{{.Code}}</code></td>
+                  <td>{{if .IsCash}}<span class="badge" data-tone="ok">Cash drawer</span>{{else}}<span class="badge">Electronic</span>{{end}}</td>
+                  <td>
+                    <form hx-post="/settings/payment"
+                          hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none"
+                          hx-trigger="change">
+                      <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+                      <input type="hidden" name="id" value="{{.ID}}">
+                      <input type="hidden" name="code" value="{{.Code}}">
+                      <input type="hidden" name="name" value="{{.Name}}">
+                      <input type="hidden" name="sort_order" value="{{.SortOrder}}">
+                      {{if .IsCash}}<input type="hidden" name="is_cash" value="1">{{end}}
+                      <label class="check"><input type="checkbox" name="is_active" value="1" {{if .IsActive}}checked{{end}}></label>
+                    </form>
+                  </td>
+                  <td class="shrink">
+                    <button class="btn btn--sm btn--icon btn--danger"
+                            data-confirm="Delete {{.Name}}?"
+                            hx-post="/settings/payment/{{.ID}}/delete"
+                            hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none">
+                      {{template "icon" "trash"}}
+                    </button>
+                  </td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card__foot">
+        <form class="toolbar full"
+              hx-post="/settings/payment"
+              hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none"
+              hx-on::after-request="this.reset()">
+          <input type="hidden" name="_csrf" value="{{.CSRF}}">
+          <input type="hidden" name="is_active" value="1">
+          <input class="input grow" name="name" placeholder="Display name" required>
+          <input class="input" name="code" placeholder="code" style="width: 7rem" required>
+          <input class="input" name="sort_order" placeholder="#" value="9" style="width: 4rem" inputmode="numeric">
+          <label class="check"><input type="checkbox" name="is_cash" value="1"> Cash</label>
+          <button class="btn btn--primary btn--sm" type="submit">Add</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3>Recent activity</h3><span class="spacer"></span><span class="small muted">Last 25 events</span></div>
+    <div class="card__body card__body--flush">
+      {{if .Audit}}
+        <div class="tablewrap">
+          <table class="table">
+            <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead>
+            <tbody>
+              {{range .Audit}}
+                <tr>
+                  <td class="small muted nowrap">{{datetime .CreatedAt}}</td>
+                  <td class="small">{{.UserName}}</td>
+                  <td><span class="badge">{{.Action}}</span></td>
+                  <td class="small muted truncate">{{.Detail}}</td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      {{else}}
+        {{template "empty" dict "Icon" "📜" "Title" "No activity recorded yet"}}
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}
