@@ -36,7 +36,9 @@ func (s *Server) view(r *http.Request, data map[string]any) map[string]any {
 	data["CSRF"] = csrfToken(r)
 	data["Now"] = time.Now()
 	data["Path"] = r.URL.Path
-	data["Query"] = r.URL.Query()
+	// Named URLQuery, not Query: pages carry their own "Query" search term and
+	// the shell must not clobber it.
+	data["URLQuery"] = r.URL.Query()
 	data["BaseQuery"] = baseQuery(r)
 	data["AssetV"] = s.assetVer
 	if _, ok := data["Nav"]; !ok {

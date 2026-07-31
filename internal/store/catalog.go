@@ -338,9 +338,11 @@ func (f ProductFilter) orderBy() string {
 	case "price_desc":
 		return " ORDER BY p.price_cents DESC, p.name"
 	case "stock":
-		return " ORDER BY p.stock_qty, p.name"
+		// Untracked lines have no meaningful quantity, so they sort last
+		// rather than crowding the top of a "what is running out" view.
+		return " ORDER BY p.track_stock DESC, p.stock_qty, p.name"
 	case "stock_desc":
-		return " ORDER BY p.stock_qty DESC, p.name"
+		return " ORDER BY p.track_stock DESC, p.stock_qty DESC, p.name"
 	case "margin":
 		return " ORDER BY (p.price_cents - p.cost_cents) DESC, p.name"
 	case "newest":

@@ -25,9 +25,9 @@
               <option value="{{$k}}" {{if eq $.Kind $k}}selected{{end}}>{{title $k}}</option>
             {{end}}
           </select>
-          <div class="field"><label class="tiny" for="m-from">From</label><input class="input" id="m-from" type="date" name="from" value="{{.Query.Get "from"}}"></div>
-          <div class="field"><label class="tiny" for="m-to">To</label><input class="input" id="m-to" type="date" name="to" value="{{.Query.Get "to"}}"></div>
-          {{if .Query.Get "product"}}<input type="hidden" name="product" value="{{.Query.Get "product"}}">{{end}}
+          <div class="field"><label class="tiny" for="m-from">From</label><input class="input" id="m-from" type="date" name="from" value="{{.URLQuery.Get "from"}}"></div>
+          <div class="field"><label class="tiny" for="m-to">To</label><input class="input" id="m-to" type="date" name="to" value="{{.URLQuery.Get "to"}}"></div>
+          {{if .URLQuery.Get "product"}}<input type="hidden" name="product" value="{{.URLQuery.Get "product"}}">{{end}}
           <span class="spacer"></span>
           <a class="btn btn--ghost btn--sm" href="/inventory/movements">Reset</a>
         </div>

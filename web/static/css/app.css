@@ -409,6 +409,9 @@
   .grid { display: grid; gap: var(--sp-4); }
   .grid--stats { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
   .grid--2 { grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); }
+  /* A list beside its "add one" form: the list gets the room it needs. */
+  .grid--list { grid-template-columns: minmax(0, 1.9fr) minmax(17rem, 1fr); }
+  @media (max-width: 1100px) { .grid--list { grid-template-columns: minmax(0, 1fr); } }
   .grid--3 { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
 
   @media (max-width: 1080px) {

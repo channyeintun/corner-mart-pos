@@ -280,14 +280,17 @@ func (s *Store) SeedDemo(ctx context.Context, userID int64, withHistory bool) er
 		{Name: "Sam Whitfield", Phone: "555-0103", Points: 62, IsActive: true},
 		{Name: "Nadia Petrov", Phone: "555-0104", Points: 918, IsActive: true},
 	}
+	customerIDs := make([]int64, 0, len(customers))
 	for _, c := range customers {
-		if _, err := s.SaveCustomer(ctx, c); err != nil {
+		id, err := s.SaveCustomer(ctx, c)
+		if err != nil {
 			return err
 		}
+		customerIDs = append(customerIDs, id)
 	}
 
 	if withHistory {
-		if err := s.seedHistory(ctx, userID, productIDs, rng); err != nil {
+		if err := s.seedHistory(ctx, userID, customerIDs, rng); err != nil {
 			return err
 		}
 	}
@@ -297,7 +300,7 @@ func (s *Store) SeedDemo(ctx context.Context, userID int64, withHistory bool) er
 // seedHistory writes 21 days of trading with a realistic daily shape, so
 // reports, dashboards, and stock levels all look like a store that has been
 // running for a while.
-func (s *Store) seedHistory(ctx context.Context, userID int64, productIDs []int64, rng *rand.Rand) error {
+func (s *Store) seedHistory(ctx context.Context, userID int64, customerIDs []int64, rng *rand.Rand) error {
 	methods := []string{"cash", "cash", "cash", "card", "card", "mobile"}
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -351,7 +354,7 @@ func (s *Store) seedHistory(ctx context.Context, userID int64, productIDs []int6
 			if at.After(now) {
 				continue
 			}
-			if err := s.seedSale(ctx, userID, sellable, methods, at, rng); err != nil {
+			if err := s.seedSale(ctx, userID, sellable, customerIDs, methods, at, rng); err != nil {
 				return err
 			}
 		}
@@ -451,7 +454,7 @@ func saleHour(rng *rand.Rand) time.Duration {
 }
 
 // seedSale writes one historical basket directly, back-dating every timestamp.
-func (s *Store) seedSale(ctx context.Context, userID int64, products []models.Product, methods []string, at time.Time, rng *rand.Rand) error {
+func (s *Store) seedSale(ctx context.Context, userID int64, products []models.Product, customerIDs []int64, methods []string, at time.Time, rng *rand.Rand) error {
 	lines := 1 + rng.Intn(4)
 	if rng.Intn(10) == 0 {
 		lines += 3
@@ -488,6 +491,14 @@ func (s *Store) seedSale(ctx context.Context, userID int64, products []models.Pr
 	}
 	if !added {
 		return nil
+	}
+
+	// Roughly one basket in six belongs to a regular, so the loyalty screen
+	// has real visit and spend history behind it.
+	if len(customerIDs) > 0 && rng.Intn(6) == 0 {
+		if err := s.SetCartCustomer(ctx, cart.ID, customerIDs[rng.Intn(len(customerIDs))]); err != nil {
+			return err
+		}
 	}
 
 	current, err := s.Sale(ctx, cart.ID)
