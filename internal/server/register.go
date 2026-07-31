@@ -183,9 +183,7 @@ func (s *Server) addProduct(w http.ResponseWriter, r *http.Request, product mode
 	confirmed := formBool(r, "confirmed")
 
 	if product.IsOpenPrice && override == nil {
-		// Headers first: renderFragment commits the response.
-		w.Header().Set("HX-Retarget", "#modal-host")
-		w.Header().Set("HX-Reswap", "innerHTML")
+		s.divertToModal(w)
 		s.renderFragment(w, r, "register", "price_prompt", map[string]any{
 			"Product": product,
 			"Qty":     qty,
@@ -202,8 +200,7 @@ func (s *Server) addProduct(w http.ResponseWriter, r *http.Request, product mode
 		if override != nil {
 			priceRaw = strconv.FormatFloat(override.Float(), 'f', 2, 64)
 		}
-		w.Header().Set("HX-Retarget", "#modal-host")
-		w.Header().Set("HX-Reswap", "innerHTML")
+		s.divertToModal(w)
 		s.renderFragment(w, r, "register", "age_prompt", map[string]any{
 			"Product":  product,
 			"Qty":      qty,
@@ -226,6 +223,8 @@ func (s *Server) addProduct(w http.ResponseWriter, r *http.Request, product mode
 		"name": product.Name,
 		"qty":  qty,
 	})
+	// The add may have come from the age or open-price dialog; dismiss it.
+	s.closeModal(w)
 	s.cartState(w, r)
 }
 
@@ -641,6 +640,18 @@ func (s *Server) getCartNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderFragment(w, r, "register", "note_modal", map[string]any{"Cart": cart})
+}
+
+// divertToModal sends a response to the dialog host instead of wherever the
+// caller aimed it. The reselect matters as much as the retarget: the register
+// controls inherit hx-select for the cart, and without overriding it htmx
+// would look for cart markup in a dialog and swap nothing at all.
+//
+// Headers must be set before the body is written.
+func (s *Server) divertToModal(w http.ResponseWriter) {
+	w.Header().Set("HX-Retarget", "#modal-host")
+	w.Header().Set("HX-Reswap", "innerHTML")
+	w.Header().Set("HX-Reselect", "dialog.modal")
 }
 
 // closeModal tells the shell to dismiss whatever dialog is open.
