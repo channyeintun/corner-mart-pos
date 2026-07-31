@@ -1,0 +1,149 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Sign in · {{.Settings.StoreName}}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234f46e5'/><text y='68' x='50' text-anchor='middle' font-size='56' font-family='system-ui' font-weight='700' fill='white'>P</text></svg>">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <main class="login">
+    <div class="login__card">
+      <div class="login__head">
+        <div class="login__mark">{{initials .Settings.StoreName}}</div>
+        <h1>{{.Settings.StoreName}}</h1>
+        <p>Sign in to open the register</p>
+      </div>
+
+      <div class="login__body">
+        {{template "login_error" .}}
+
+        <div id="login-pin" {{if eq .Mode "password"}}class="hidden"{{end}}>
+          <form id="pin-form" hx-post="/login/pin" hx-swap="none" autocomplete="off">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <input type="hidden" name="next" value="{{.Next}}">
+            <input type="hidden" name="pin" id="pin-value">
+
+            <div class="pindots" id="pin-dots" aria-live="polite" aria-label="PIN entry">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+
+            <div class="keypad">
+              {{range $n := until 9}}<button type="button" data-key="{{add $n 1}}">{{add $n 1}}</button>{{end}}
+              <button type="button" data-action="clear">Clear</button>
+              <button type="button" data-key="0">0</button>
+              <button type="button" data-action="back">⌫</button>
+            </div>
+          </form>
+
+          {{if .Staff}}
+            <p class="login__switch mt-4">
+              Signed in as one of:
+              {{range $i, $u := .Staff}}{{if $i}}, {{end}}<strong>{{$u.Name}}</strong>{{end}}
+            </p>
+          {{end}}
+        </div>
+
+        <div id="login-password" {{if ne .Mode "password"}}class="hidden"{{end}}>
+          <form hx-post="/login" hx-swap="none" class="col">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <input type="hidden" name="next" value="{{.Next}}">
+            <div class="field">
+              <label for="username">Username</label>
+              <input class="input" id="username" name="username" autocomplete="username" required>
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <button class="btn btn--primary btn--lg btn--block" type="submit">Sign in</button>
+          </form>
+        </div>
+
+        <p class="login__switch">
+          <button type="button" id="mode-toggle">
+            {{if eq .Mode "password"}}Use a PIN instead{{else}}Sign in with a password{{end}}
+          </button>
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script>
+  (function () {
+    const dots = document.getElementById('pin-dots');
+    const value = document.getElementById('pin-value');
+    const form = document.getElementById('pin-form');
+    let pin = '';
+
+    function paint() {
+      Array.from(dots.children).forEach((dot, i) => {
+        dot.dataset.on = String(i < pin.length);
+      });
+      value.value = pin;
+    }
+
+    function push(digit) {
+      if (pin.length >= 6) return;
+      pin += digit;
+      paint();
+      if (pin.length >= 4) {
+        // Most PINs are four digits; submit as soon as one could be complete
+        // and let a longer PIN keep typing before the debounce fires.
+        clearTimeout(push.timer);
+        push.timer = setTimeout(submit, pin.length === 6 ? 0 : 320);
+      }
+    }
+
+    function submit() {
+      if (pin.length < 4) return;
+      htmx.trigger(form, 'submit');
+    }
+
+    document.querySelectorAll('.keypad button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.key) return push(btn.dataset.key);
+        if (btn.dataset.action === 'back') { pin = pin.slice(0, -1); paint(); }
+        if (btn.dataset.action === 'clear') { pin = ''; paint(); }
+      });
+    });
+
+    document.addEventListener('keydown', (evt) => {
+      if (document.getElementById('login-pin').classList.contains('hidden')) return;
+      if (/^[0-9]$/.test(evt.key)) { evt.preventDefault(); push(evt.key); }
+      else if (evt.key === 'Backspace') { evt.preventDefault(); pin = pin.slice(0, -1); paint(); }
+      else if (evt.key === 'Enter') { evt.preventDefault(); submit(); }
+    });
+
+    document.body.addEventListener('htmx:afterRequest', () => { pin = ''; paint(); });
+
+    document.getElementById('mode-toggle').addEventListener('click', function () {
+      const pinPane = document.getElementById('login-pin');
+      const pwPane = document.getElementById('login-password');
+      const showPassword = !pinPane.classList.contains('hidden');
+      pinPane.classList.toggle('hidden', showPassword);
+      pwPane.classList.toggle('hidden', !showPassword);
+      this.textContent = showPassword ? 'Use a PIN instead' : 'Sign in with a password';
+      if (showPassword) document.getElementById('username').focus();
+    });
+
+    paint();
+  })();
+  </script>
+</body>
+</html>
+{{end}}
+
+{{define "login_error"}}
+<div id="login-error">
+  {{if .Error}}<p class="login__error" role="alert">{{.Error}}</p>{{end}}
+</div>
+{{end}}
+
+{{define "content"}}{{end}}

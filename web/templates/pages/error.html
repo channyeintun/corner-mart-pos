@@ -1,0 +1,19 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page">
+    <div class="card">
+      <div class="card__body">
+        <div class="empty">
+          <span class="empty__icon">⚠︎</span>
+          <strong>{{default "Something went wrong" .Title}}</strong>
+          <p>{{.Message}}</p>
+          <div class="row mt-3">
+            <a href="/" class="btn btn--primary">Back to dashboard</a>
+            <a href="/register" class="btn">Open the register</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}

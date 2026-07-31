@@ -1,0 +1,133 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>{{.Title}} · {{.Settings.StoreName}}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234f46e5'/><text y='68' x='50' text-anchor='middle' font-size='56' font-family='system-ui' font-weight='700' fill='white'>P</text></svg>">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/ext-preload.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body hx-boost="true"
+      hx-target="#page"
+      hx-select="#page"
+      hx-swap="outerHTML show:none"
+      hx-ext="preload"
+      hx-headers='{"X-Requested-With":"htmx"}'>
+
+  <div id="progress" aria-hidden="true"></div>
+
+  <div class="app" data-rail="expanded">
+    {{template "rail" .}}
+
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="btn btn--ghost btn--icon" data-rail-toggle aria-label="Toggle menu">
+          {{template "icon" "menu"}}
+        </button>
+        <h1 id="topbar-title">{{.Title}}</h1>
+        <div class="topbar__spacer"></div>
+        {{template "topbar_actions" .}}
+      </header>
+
+      <div class="scroller" id="scroller">
+        {{template "content" .}}
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-host"></div>
+  <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+</body>
+</html>
+{{end}}
+
+{{/* fragment is what htmx receives on a boosted navigation: the page region,
+     the refreshed sidebar (out of band), and a title for the browser tab. */}}
+{{define "fragment"}}<title>{{.Title}} · {{.Settings.StoreName}}</title>
+{{template "rail_nav" .}}
+{{template "content" .}}
+{{end}}
+
+{{define "topbar_actions"}}
+<div class="row row--tight">
+  {{if .OpenShift}}
+    <a href="/shifts" class="badge" data-tone="ok" preload>
+      <span class="badge__dot"></span> Shift open · {{.Settings.Currency}}{{money .OpenShift.ExpectedCash}}
+    </a>
+  {{else}}
+    <a href="/shifts" class="badge" data-tone="low" preload>No shift open</a>
+  {{end}}
+
+  <div class="row row--tight" role="group" aria-label="Theme">
+    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="light" aria-label="Light theme">{{template "icon" "sun"}}</button>
+    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="dark" aria-label="Dark theme">{{template "icon" "moon"}}</button>
+    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="system" aria-label="Match system">{{template "icon" "monitor"}}</button>
+  </div>
+
+  <a href="/register" class="btn btn--primary btn--sm" preload>{{template "icon" "scan"}} Register</a>
+</div>
+{{end}}
+
+{{define "rail"}}
+<aside class="rail">
+  <div class="rail__brand">
+    <span class="rail__mark" aria-hidden="true">{{initials .Settings.StoreName}}</span>
+    <span class="rail__name">
+      <strong>{{.Settings.StoreName}}</strong>
+      <span>Point of sale</span>
+    </span>
+  </div>
+
+  {{template "rail_nav" .}}
+
+  <div class="rail__foot">
+    <form method="post" action="/logout" hx-post="/logout" hx-confirm="Sign out of {{.Settings.StoreName}}?">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <button type="submit" class="userchip" title="Sign out">
+        <span class="userchip__avatar">{{.User.Initials}}</span>
+        <span class="userchip__meta">
+          <strong>{{.User.Name}}</strong>
+          <span>{{.User.RoleLabel}} · Sign out</span>
+        </span>
+      </button>
+    </form>
+  </div>
+</aside>
+{{end}}
+
+{{define "rail_nav"}}
+<nav class="rail__nav" id="rail-nav" hx-swap-oob="true" aria-label="Main">
+  {{$nav := .Nav}}
+  {{template "navlink" dict "Href" "/" "Icon" "home" "Label" "Dashboard" "Key" "dashboard" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/register" "Icon" "scan" "Label" "Register" "Key" "register" "Nav" $nav "Badge" .HeldCount "BadgeTone" "warn"}}
+  {{template "navlink" dict "Href" "/sales" "Icon" "receipt" "Label" "Sales" "Key" "sales" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/shifts" "Icon" "wallet" "Label" "Shifts" "Key" "shifts" "Nav" $nav}}
+
+  <div class="rail__group">Store</div>
+  {{template "navlink" dict "Href" "/products" "Icon" "tag" "Label" "Products" "Key" "products" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/inventory" "Icon" "box" "Label" "Inventory" "Key" "inventory" "Nav" $nav "Badge" .LowStockCount "BadgeTone" "warn"}}
+  {{if .User.IsManager}}
+    {{template "navlink" dict "Href" "/purchasing" "Icon" "truck" "Label" "Purchasing" "Key" "purchasing" "Nav" $nav}}
+  {{end}}
+  {{template "navlink" dict "Href" "/customers" "Icon" "users" "Label" "Customers" "Key" "customers" "Nav" $nav}}
+
+  {{if .User.IsManager}}
+    <div class="rail__group">Insight</div>
+    {{template "navlink" dict "Href" "/reports" "Icon" "chart" "Label" "Reports" "Key" "reports" "Nav" $nav}}
+    {{template "navlink" dict "Href" "/settings" "Icon" "settings" "Label" "Settings" "Key" "settings" "Nav" $nav}}
+  {{end}}
+</nav>
+{{end}}
+
+{{define "navlink"}}
+<a href="{{.Href}}" class="navlink" preload
+   {{if eq .Nav .Key}}aria-current="page"{{end}}>
+  {{template "icon" .Icon}}
+  <span class="navlink__label">{{.Label}}</span>
+  {{if and .Badge (gt .Badge 0)}}<span class="navlink__badge" data-tone="{{.BadgeTone}}">{{.Badge}}</span>{{end}}
+</a>
+{{end}}

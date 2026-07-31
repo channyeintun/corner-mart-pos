@@ -1,0 +1,626 @@
+{{define "content"}}
+<div id="page" style="view-transition-name: page">
+  <div class="page page--flush" data-page-title="Register">
+    <div class="till">
+
+      <section class="till__left">
+        <div class="till__scan">
+          <form class="scanfield"
+                hx-post="/register/scan"
+                hx-target="#cart-lines"
+                hx-select="#cart-lines"
+                hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+                hx-swap="outerHTML show:none"
+                autocomplete="off">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <span class="scanfield__icon">{{template "icon" "scan"}}</span>
+            <input type="text" id="scan-input" name="code"
+                   placeholder="Scan a barcode, or type a code and press Enter"
+                   autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                   enterkeyhint="done" autofocus>
+          </form>
+
+          <div class="searchbox" style="width: 15rem">
+            {{template "icon" "search"}}
+            <input type="search" class="input" id="product-search" name="q"
+                   placeholder="Search products  ⌘K"
+                   hx-get="/register/search"
+                   hx-trigger="input changed delay:180ms, search"
+                   hx-target="#search-results"
+                   hx-select="#search-results"
+                   hx-swap="outerHTML show:none"
+                   autocomplete="off">
+          </div>
+        </div>
+
+        <div class="till__tabs" role="tablist" aria-label="Product groups">
+          <button type="button" class="chip" role="tab" data-active="{{eq .ActiveCategory 0}}"
+                  hx-get="/register/grid" hx-target="#grid-panel" hx-select="#grid-panel"
+                  hx-swap="outerHTML show:none" hx-push-url="/register">
+            ★ Favourites
+          </button>
+          {{range .Categories}}
+            <button type="button" class="chip" role="tab" data-active="{{eq $.ActiveCategory .ID}}"
+                    hx-get="/register/grid?category={{.ID}}" hx-target="#grid-panel" hx-select="#grid-panel"
+                    hx-swap="outerHTML show:none" hx-push-url="/register?category={{.ID}}">
+              {{if .Icon}}{{.Icon}} {{end}}{{.Name}}
+            </button>
+          {{end}}
+        </div>
+
+        <div class="till__grid">
+          <div id="search-results"></div>
+          {{template "grid_panel" .}}
+        </div>
+      </section>
+
+      {{template "cart_panel" .}}
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* ------------------------------------------------------------ grid --- */}}
+{{define "grid_panel"}}
+<div id="grid-panel">
+  {{if .GridProducts}}
+    <div class="tiles">
+      {{range .GridProducts}}
+        <button type="button" class="tile"
+                data-stock="{{.StockState}}"
+                style="--tile-accent: {{default "#94a3b8" .CategoryColor}}"
+                hx-post="/register/add"
+                hx-vals='{"product_id": {{.ID}}, "qty": 1}'
+                hx-target="#cart-lines"
+                hx-select="#cart-lines"
+                hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+                hx-swap="outerHTML show:none">
+          <span class="tile__emoji">{{.Tile}}</span>
+          <span class="tile__name">{{.Name}}</span>
+          <span class="tile__price">{{$.Settings.Currency}}{{money .Price}}</span>
+          {{if .IsAgeRestricted}}<span class="tile__flag">{{if .MinAge}}{{.MinAge}}+{{else}}ID{{end}}</span>{{end}}
+        </button>
+      {{end}}
+    </div>
+  {{else}}
+    {{template "empty" dict "Icon" "⭐" "Title" "No quick keys here yet" "Body" "Pin your best sellers from the Products page and they will show up on this grid."}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "search_results"}}
+<div id="search-results">
+  {{if .Query}}
+    <div class="card mt-0" style="margin-bottom: var(--sp-4)">
+      <div class="card__head">
+        <h3>{{len .Results}} match{{if ne (len .Results) 1}}es{{end}} for “{{.Query}}”</h3>
+        <span class="spacer"></span>
+        <span class="tiny faint">Esc to clear</span>
+      </div>
+      <div class="card__body">
+        {{if .Results}}
+          <div class="searchresults">
+            {{range .Results}}
+              <button type="button" class="resultrow"
+                      hx-post="/register/add"
+                      hx-vals='{"product_id": {{.ID}}, "qty": 1}'
+                      hx-target="#cart-lines"
+                      hx-select="#cart-lines"
+                      hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+                      hx-swap="outerHTML show:none">
+                <span class="resultrow__emoji">{{.Tile}}</span>
+                <span class="resultrow__body">
+                  <strong>{{.Name}}</strong>
+                  <span>{{.SKU}}{{if .Barcode}} · {{.Barcode}}{{end}} · {{template "stockbadge" .}}</span>
+                </span>
+                <span class="resultrow__price">{{$.Settings.Currency}}{{money .Price}}</span>
+              </button>
+            {{end}}
+          </div>
+        {{else}}
+          {{template "empty" dict "Icon" "🔍" "Title" "Nothing found" "Body" "Try part of the name, the SKU, or scan the barcode."}}
+        {{end}}
+      </div>
+    </div>
+  {{end}}
+</div>
+{{end}}
+
+{{/* ------------------------------------------------------------ cart --- */}}
+{{define "cart_panel"}}
+<aside class="cart">
+  <div class="cart__head">
+    <h2>Basket</h2>
+    <span id="cart-head-count" class="badge" data-tone="accent">{{qty .Cart.ItemCount}} items</span>
+    <span class="spacer"></span>
+    <button type="button" class="btn btn--ghost btn--icon btn--sm" title="Held sales (F4)" data-shortcut="held"
+            hx-get="/register/held" hx-target="#modal-host" hx-swap="innerHTML">
+      {{template "icon" "pause"}}
+    </button>
+    <span id="held-badge">
+      {{if .HeldCount}}<span class="badge" data-tone="low">{{.HeldCount}} held</span>{{end}}
+    </span>
+  </div>
+
+  {{template "cart_lines" .}}
+
+  {{template "cart_summary" .}}
+</aside>
+{{end}}
+
+{{define "cart_lines"}}
+<div class="cart__lines" id="cart-lines">
+  {{if .Cart.Items}}
+    {{range .Cart.Items}}
+      <div class="line">
+        <span class="line__name">{{.Name}}</span>
+        <span class="line__total">{{$.Settings.Currency}}{{money .Total}}</span>
+        <div class="line__meta">
+          <span class="stepper">
+            <button type="button" title="Less"
+                    hx-post="/register/line/{{.ID}}/qty" hx-vals='{"delta": -1}'
+                    hx-target="#cart-lines" hx-select="#cart-lines"
+                    hx-select-oob="#cart-summary,#cart-head-count"
+                    hx-swap="outerHTML show:none">−</button>
+            <span class="stepper__qty">{{qty .Qty}}</span>
+            <button type="button" title="More"
+                    hx-post="/register/line/{{.ID}}/qty" hx-vals='{"delta": 1}'
+                    hx-target="#cart-lines" hx-select="#cart-lines"
+                    hx-select-oob="#cart-summary,#cart-head-count"
+                    hx-swap="outerHTML show:none">+</button>
+          </span>
+          <span>× {{$.Settings.Currency}}{{money .UnitPrice}}</span>
+          {{if .Discount}}<span class="line__discount">−{{$.Settings.Currency}}{{money .Discount}}</span>{{end}}
+          <span class="spacer"></span>
+          <button type="button" class="btn btn--ghost btn--icon btn--sm" title="Change price or discount"
+                  hx-get="/register/line/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML">
+            {{template "icon" "percent"}}
+          </button>
+          <button type="button" class="btn btn--ghost btn--icon btn--sm" title="Remove"
+                  hx-post="/register/line/{{.ID}}/remove"
+                  hx-target="#cart-lines" hx-select="#cart-lines"
+                  hx-select-oob="#cart-summary,#cart-head-count"
+                  hx-swap="outerHTML show:none">
+            {{template "icon" "trash"}}
+          </button>
+        </div>
+      </div>
+    {{end}}
+  {{else}}
+    {{template "empty" dict "Icon" "🛒" "Title" "Basket is empty" "Body" "Scan an item or tap a quick key to start a sale."}}
+  {{end}}
+</div>
+{{end}}
+
+{{define "cart_summary"}}
+<div class="cart__summary" id="cart-summary">
+  {{if .CartCustomer}}
+    <div class="row row--tight" style="margin-bottom: var(--sp-2)">
+      <span class="badge" data-tone="accent">{{template "icon" "users"}} {{.CartCustomer.Name}} · {{.CartCustomer.Points}} pts</span>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn--ghost btn--sm"
+              hx-post="/register/customer" hx-vals='{"customer_id": 0}'
+              hx-target="#cart-lines" hx-select="#cart-lines"
+              hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">Remove</button>
+    </div>
+  {{end}}
+
+  <div class="sumline"><span>Subtotal</span><span class="num">{{.Settings.Currency}}{{money .Cart.Subtotal}}</span></div>
+  {{if .Cart.Discount}}
+    <div class="sumline sumline--discount"><span>Discount</span><span class="num">−{{.Settings.Currency}}{{money .Cart.Discount}}</span></div>
+  {{end}}
+  <div class="sumline">
+    <span>{{if .Settings.TaxInclusive}}Includes tax{{else}}Tax{{end}}</span>
+    <span class="num">{{.Settings.Currency}}{{money .Cart.Tax}}</span>
+  </div>
+  <div class="sumline sumline--total"><span>Total</span><span class="num">{{.Settings.Currency}}{{money .Cart.Total}}</span></div>
+
+  <div class="cart__actions">
+    <button type="button" class="btn btn--sm" title="Hold this sale (F3)" data-shortcut="hold"
+            hx-post="/register/hold"
+            hx-target="#cart-lines" hx-select="#cart-lines"
+            hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+            hx-swap="outerHTML show:none">
+      {{template "icon" "pause"}} Hold
+    </button>
+    <button type="button" class="btn btn--sm" title="Whole-basket discount (F6)" data-shortcut="discount"
+            hx-get="/register/discount" hx-target="#modal-host" hx-swap="innerHTML">
+      {{template "icon" "percent"}} Discount
+    </button>
+    <button type="button" class="btn btn--sm" title="Attach a customer"
+            hx-get="/register/customers" hx-target="#modal-host" hx-swap="innerHTML">
+      {{template "icon" "users"}} Customer
+    </button>
+  </div>
+
+  <div class="cart__actions" style="grid-template-columns: 1fr 1fr; margin-top: 0.4rem">
+    <button type="button" class="btn btn--sm btn--danger" title="Clear the basket (F8)" data-shortcut="clear"
+            data-confirm="Clear the whole basket?"
+            hx-post="/register/clear"
+            hx-target="#cart-lines" hx-select="#cart-lines"
+            hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+            hx-swap="outerHTML show:none">
+      {{template "icon" "trash"}} Clear
+    </button>
+    <button type="button" class="btn btn--sm" title="Note on this sale"
+            hx-get="/register/note" hx-target="#modal-host" hx-swap="innerHTML">
+      {{template "icon" "edit"}} Note
+    </button>
+  </div>
+
+  <div class="cart__pay">
+    <button type="button" class="btn btn--money btn--block" data-shortcut="pay"
+            {{if not .Cart.Items}}disabled{{end}}
+            hx-get="/register/pay" hx-target="#modal-host" hx-swap="innerHTML">
+      Pay {{.Settings.Currency}}{{money .Cart.Total}} <span class="kbd">F2</span>
+    </button>
+  </div>
+</div>
+{{end}}
+
+{{/* cart_state is the canonical cart render. Clients pull #cart-lines as the
+     target and take #cart-summary, #cart-head-count, and #held-badge out of
+     band, so one endpoint keeps every part of the till in sync. */}}
+{{define "cart_state"}}
+{{template "cart_lines" .}}
+{{template "cart_summary" .}}
+<span id="cart-head-count" class="badge" data-tone="accent">{{qty .Cart.ItemCount}} items</span>
+<span id="held-badge">
+  {{if .HeldCount}}<span class="badge" data-tone="low">{{.HeldCount}} held</span>{{end}}
+</span>
+{{end}}
+
+{{/* ---------------------------------------------------------- dialogs --- */}}
+{{define "held_modal"}}
+{{template "modal_open" dict "Title" "Held sales" "Subtitle" "Pick one up where it was left" "Size" "modal--md"}}
+  <div class="modal__body modal__body--flush">
+    {{if .HeldSales}}
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>Label</th><th>Items</th><th class="num">Total</th><th></th></tr></thead>
+          <tbody>
+            {{range .HeldSales}}
+              <tr>
+                <td>
+                  <strong>{{.HoldLabel}}</strong>
+                  <div class="tiny faint">{{ago .CreatedAt}} · {{.UserName}}</div>
+                </td>
+                <td class="small muted">
+                  {{range $i, $it := .Items}}{{if lt $i 3}}{{if $i}}, {{end}}{{trunc 18 $it.Name}}{{end}}{{end}}
+                  {{if gt (len .Items) 3}} +{{sub (len .Items) 3}} more{{end}}
+                </td>
+                <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
+                <td class="shrink">
+                  <div class="table__actions">
+                    <button class="btn btn--sm btn--primary"
+                            hx-post="/register/held/{{.ID}}/resume"
+                            hx-target="#cart-lines" hx-select="#cart-lines"
+                            hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+                            hx-swap="outerHTML show:none">Resume</button>
+                    <button class="btn btn--sm btn--danger btn--icon"
+                            data-confirm="Discard this held sale?"
+                            hx-post="/register/held/{{.ID}}/delete"
+                            hx-target="#modal-host" hx-swap="innerHTML">
+                      {{template "icon" "trash"}}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <div style="padding: var(--sp-4)">
+        {{template "empty" dict "Icon" "⏸️" "Title" "Nothing on hold" "Body" "Use Hold to park a basket and serve the next customer."}}
+      </div>
+    {{end}}
+  </div>
+  <div class="modal__foot">
+    <span class="spacer"></span>
+    <button type="button" class="btn" data-close-modal>Close</button>
+  </div>
+{{template "modal_close"}}
+{{end}}
+
+{{define "customer_modal"}}
+{{template "modal_open" dict "Title" "Attach a customer" "Subtitle" "Loyalty points are awarded on checkout" "Size" "modal--md"}}
+  <div class="modal__body">
+    <div class="searchbox">
+      {{template "icon" "search"}}
+      <input type="search" class="input" name="q" value="{{.Query}}"
+             placeholder="Search by name or phone" autofocus
+             hx-get="/register/customers"
+             hx-trigger="input changed delay:200ms, search"
+             hx-target="#modal-host" hx-swap="innerHTML">
+    </div>
+    <div class="searchresults mt-3">
+      {{range .Customers}}
+        <button type="button" class="resultrow"
+                hx-post="/register/customer" hx-vals='{"customer_id": {{.ID}}}'
+                hx-target="#cart-lines" hx-select="#cart-lines"
+                hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">
+          <span class="resultrow__emoji">{{initials .Name}}</span>
+          <span class="resultrow__body">
+            <strong>{{.Name}}</strong>
+            <span>{{if .Phone}}{{.Phone}} · {{end}}{{.Visits}} visits</span>
+          </span>
+          <span class="resultrow__price">{{.Points}} pts</span>
+        </button>
+      {{else}}
+        {{template "empty" dict "Icon" "👤" "Title" "No matching customers" "Body" "Add them from the Customers page first."}}
+      {{end}}
+    </div>
+  </div>
+  <div class="modal__foot">
+    <a href="/customers" class="btn btn--ghost btn--sm">Manage customers</a>
+    <span class="spacer"></span>
+    <button type="button" class="btn" data-close-modal>Close</button>
+  </div>
+{{template "modal_close"}}
+{{end}}
+
+{{define "age_prompt"}}
+{{template "modal_open" dict "Title" "Age check required" "Size" "modal--sm"}}
+  <form hx-post="/register/add"
+        hx-target="#cart-lines" hx-select="#cart-lines"
+        hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+        hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <input type="hidden" name="product_id" value="{{.Product.ID}}">
+    <input type="hidden" name="qty" value="{{.Qty}}">
+    <input type="hidden" name="confirmed" value="1">
+    {{if .PriceRaw}}<input type="hidden" name="price" value="{{.PriceRaw}}">{{end}}
+
+    <div class="modal__body center">
+      <div style="font-size: 2.5rem">🪪</div>
+      <h3 class="mt-2">{{.Product.Name}}</h3>
+      <p class="muted mt-2">
+        This product is restricted to customers aged <strong>{{.MinAge}}</strong> and over.
+        Check photo identification before continuing.
+      </p>
+      <p class="tiny faint mt-3">
+        Born on or before {{dateISO (birthCutoff .MinAge)}}
+      </p>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Refuse sale</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">ID checked — add to basket</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "price_prompt"}}
+{{template "modal_open" dict "Title" "Enter a price" "Subtitle" .Product.Name "Size" "modal--sm"}}
+  <form hx-post="/register/add"
+        hx-target="#cart-lines" hx-select="#cart-lines"
+        hx-select-oob="#cart-summary,#cart-head-count,#held-badge"
+        hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <input type="hidden" name="product_id" value="{{.Product.ID}}">
+    <div class="modal__body">
+      <div class="field">
+        <label for="open-price">Price</label>
+        <div class="inputgroup">
+          <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+          <input class="input input--money input--lg" id="open-price" name="price"
+                 inputmode="decimal" placeholder="0.00" autofocus data-autofocus required>
+        </div>
+      </div>
+      <div class="field mt-3">
+        <label for="open-qty">Quantity</label>
+        <input class="input" id="open-qty" name="qty" inputmode="decimal" value="{{qty .Qty}}">
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Add to basket</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "payment_modal"}}
+{{template "modal_open" dict "Title" "Take payment" "Subtitle" "Split across as many tenders as you need" "Size" "modal--md"}}
+  <form hx-post="/register/pay"
+        hx-target="#modal-host" hx-swap="innerHTML"
+        data-due="{{moneyRaw .Cart.Total}}">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body">
+      <div class="paygrid">
+        <div class="col">
+          <div class="paydue">
+            <span>Amount due</span>
+            <strong>{{.Settings.Currency}}{{money .Cart.Total}}</strong>
+          </div>
+
+          <div class="col col--tight">
+            <span class="label">Quick cash</span>
+            <div class="quickcash">
+              {{range .QuickCash}}
+                <button type="button" data-quick-cash="{{moneyRaw .}}">{{$.Settings.Currency}}{{money .}}</button>
+              {{end}}
+            </div>
+          </div>
+
+          <div class="paychange" id="change-due" data-short="true">
+            <span data-change-label>Still due</span>
+            <strong>{{.Settings.Currency}}<span data-change-value>{{money .Cart.Total}}</span></strong>
+          </div>
+        </div>
+
+        <div class="col">
+          <span class="label">Tenders</span>
+          {{range $i, $m := .Methods}}
+            <div class="tenderrow">
+              <label for="tender-{{$m.Code}}">{{$m.Name}}</label>
+              <div class="inputgroup">
+                <span class="inputgroup__prefix">{{$.Settings.Currency}}</span>
+                <input class="input input--money" id="tender-{{$m.Code}}" name="amount_{{$m.Code}}"
+                       data-tender inputmode="decimal" placeholder="0.00"
+                       {{if eq $i 0}}autofocus data-autofocus{{end}}>
+              </div>
+            </div>
+          {{end}}
+          <p class="tiny faint mt-2">
+            Tip: press a quick-cash button, or type an exact amount into each tender for a split payment.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--money btn--lg" data-pay-submit disabled>
+        {{template "icon" "check"}} Complete sale
+      </button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "sale_complete"}}
+{{template "cart_state" .}}
+<div id="modal-host" hx-swap-oob="innerHTML">
+  {{template "modal_open" dict "Title" "Sale complete" "Subtitle" .Completed.ReceiptNo "Size" "modal--sm"}}
+    <div class="modal__body center">
+      <div style="font-size: 2.75rem">✅</div>
+      {{if gt (cents .Change) 0}}
+        <div class="paychange mt-3">
+          <span>Change due</span>
+          <strong>{{.Settings.Currency}}{{money .Change}}</strong>
+        </div>
+      {{else}}
+        <p class="muted mt-3">Exact payment — no change due.</p>
+      {{end}}
+      <p class="mt-3"><strong>{{.Settings.Currency}}{{money .Completed.Total}}</strong> taken · {{.Completed.PaymentSummary}}</p>
+      {{if gt .Points 0}}<p class="small mt-2">{{.Points}} loyalty points awarded.</p>{{end}}
+    </div>
+    <div class="modal__foot">
+      <a class="btn" href="/sales/{{.Completed.ID}}/receipt?print=1" target="_blank" rel="noopener">
+        {{template "icon" "print"}} Print receipt
+      </a>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn--primary" data-close-modal data-autofocus autofocus>
+        Next customer
+      </button>
+    </div>
+  {{template "modal_close"}}
+</div>
+{{end}}
+
+{{define "line_edit_modal"}}
+{{template "modal_open" dict "Title" "Adjust line" "Subtitle" .Item.Name "Size" "modal--sm"}}
+  <div class="modal__body col">
+    <form class="col col--tight"
+          hx-post="/register/line/{{.Item.ID}}/price"
+          hx-target="#cart-lines" hx-select="#cart-lines"
+          hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <div class="field">
+        <label for="line-price">Unit price</label>
+        <div class="inputgroup">
+          <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+          <input class="input input--money" id="line-price" name="price" inputmode="decimal"
+                 value="{{moneyRaw .Item.UnitPrice}}" autofocus data-autofocus>
+          <button class="btn" type="submit">Set</button>
+        </div>
+      </div>
+    </form>
+
+    <hr class="divider">
+
+    <form class="col col--tight"
+          hx-post="/register/line/{{.Item.ID}}/discount"
+          hx-target="#cart-lines" hx-select="#cart-lines"
+          hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <div class="field">
+        <label for="line-discount">Discount amount</label>
+        <div class="inputgroup">
+          <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+          <input class="input input--money" id="line-discount" name="amount" inputmode="decimal"
+                 value="{{moneyRaw .Item.Discount}}">
+          <button class="btn" type="submit">Apply</button>
+        </div>
+      </div>
+      <div class="chiprow mt-2">
+        {{range $p := list 5 10 15 20 25 50}}
+          <button type="button" class="chip"
+                  hx-post="/register/line/{{$.Item.ID}}/discount"
+                  hx-vals='{"percent": {{$p}}}'
+                  hx-target="#cart-lines" hx-select="#cart-lines"
+                  hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">{{$p}}%</button>
+        {{end}}
+      </div>
+    </form>
+  </div>
+  <div class="modal__foot">
+    <span class="spacer"></span>
+    <button type="button" class="btn" data-close-modal>Done</button>
+  </div>
+{{template "modal_close"}}
+{{end}}
+
+{{define "cart_discount_modal"}}
+{{template "modal_open" dict "Title" "Basket discount" "Subtitle" "Applied across every line" "Size" "modal--sm"}}
+  <form hx-post="/register/discount"
+        hx-target="#cart-lines" hx-select="#cart-lines"
+        hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body">
+      <div class="field">
+        <label for="cart-discount">Discount amount</label>
+        <div class="inputgroup">
+          <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+          <input class="input input--money input--lg" id="cart-discount" name="amount" inputmode="decimal"
+                 value="{{moneyRaw .Cart.Discount}}" autofocus data-autofocus>
+        </div>
+        <span class="field__hint">Subtotal is {{.Settings.Currency}}{{money .Cart.Subtotal}}</span>
+      </div>
+      <div class="chiprow mt-3">
+        {{range $p := list 5 10 15 20 25 50}}
+          <button type="button" class="chip"
+                  hx-post="/register/discount" hx-vals='{"percent": {{$p}}}'
+                  hx-target="#cart-lines" hx-select="#cart-lines"
+                  hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">{{$p}}%</button>
+        {{end}}
+        <button type="button" class="chip"
+                hx-post="/register/discount" hx-vals='{"amount": "0"}'
+                hx-target="#cart-lines" hx-select="#cart-lines"
+                hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">Clear</button>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Apply discount</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}
+
+{{define "note_modal"}}
+{{template "modal_open" dict "Title" "Sale note" "Size" "modal--sm"}}
+  <form hx-post="/register/note"
+        hx-target="#cart-lines" hx-select="#cart-lines"
+        hx-select-oob="#cart-summary,#cart-head-count" hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body">
+      <div class="field">
+        <label for="cart-note">Note printed on the receipt</label>
+        <textarea class="textarea" id="cart-note" name="note" autofocus data-autofocus
+                  placeholder="e.g. customer will collect the rest tomorrow">{{.Cart.Note}}</textarea>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">Save note</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}

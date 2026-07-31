@@ -1,0 +1,9 @@
+# Runtime data — the shop's database lives here, never in git.
+/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Build output
+/pos
+/dist/
