@@ -376,42 +376,106 @@ flaky line keeps the feature when the connection drops.
 It is off unless you turn it on. A shop that never configures a model never
 sees the feature, and no code path in a sale ever waits on one.
 
-### Two ways to run it
+### Setting it up
 
-The model is a multi-gigabyte `.litertlm` file on disk either way, so a local
-model always means a second artefact. The choice is only whether you also take
-on cgo.
+Nothing below is required to run the shop. Skip it and the POS behaves exactly
+as it did before; the Assistant simply does not appear.
 
-**A separate server (default).** LiteRT-LM's CLI has an OpenAI-compatible
-server mode:
+You need about **3 GB of disk** for the model and a machine with a few GB of RAM
+to spare. There is no GPU requirement — everything here was measured on a laptop
+CPU.
+
+**1. Install the LiteRT-LM CLI.** It ships on PyPI; [uv](https://docs.astral.sh/uv/)
+runs it without installing anything permanently.
 
 ```bash
-uvx litert-lm serve --model gemma-4-E2B-it   # prints a base URL
-POS_ASSISTANT_URL=http://127.0.0.1:8081/v1 go run ./cmd/pos
+uvx litert-lm --help
 ```
 
-The POS stays pure Go, still cross-compiles, still ships as one static binary.
-The server does the tool-call formatting. Ollama, llama.cpp and LM Studio speak
-the same protocol, so a shop already running one can point at that instead.
+**2. Import Gemma 4 E2B.** This downloads about 2.4 GB from Hugging Face once
+and stores it under `~/.litert-lm/models/`. The last argument is the name you
+will refer to it by.
 
-**Embedded in the binary.** LiteRT-LM is a library, and its C API can be linked
-straight in:
+```bash
+uvx litert-lm import --from-huggingface-repo litert-community/gemma-4-E2B-it-litert-lm \
+  gemma-4-E2B-it.litertlm gemma4-e2b
+```
+
+Check it landed:
+
+```bash
+uvx litert-lm list
+```
+
+**3. Start the server.** It serves every imported model on port 9379.
+
+```bash
+uvx litert-lm serve --host 127.0.0.1
+```
+
+Leave it running. Bind to `127.0.0.1` unless you actually want other machines
+reaching it — the default is `0.0.0.0`, which puts the model on your network.
+
+**4. Point the POS at it.** `POS_ASSISTANT_MODEL` must match the name you
+imported it as.
+
+```bash
+POS_ASSISTANT_URL=http://127.0.0.1:9379/v1 \
+POS_ASSISTANT_MODEL=gemma4-e2b \
+go run ./cmd/pos
+```
+
+The log line confirms it:
+
+```
+level=INFO msg="assistant ready" backend=server url=http://127.0.0.1:9379/v1 model=gemma4-e2b
+```
+
+**Assistant** now appears in the sidebar for managers and admins.
+
+#### Already running Ollama or llama.cpp?
+
+Point at that instead; this speaks the ordinary OpenAI chat-completions
+protocol, not anything LiteRT-LM specific.
+
+```bash
+POS_ASSISTANT_URL=http://127.0.0.1:11434/v1 POS_ASSISTANT_MODEL=gemma4:e2b go run ./cmd/pos
+```
+
+The model does need to support tool calling, or it will answer without ever
+consulting the shop and the answers will be worth nothing.
+
+#### Embedded instead of a separate process
+
+LiteRT-LM is a library, and its C API can be linked straight into the binary:
 
 ```bash
 go build -tags litertlm ./cmd/pos
-POS_ASSISTANT_MODEL_PATH=/srv/gemma-4-E2B-it.litertlm ./pos
+POS_ASSISTANT_MODEL_PATH=~/.litert-lm/models/gemma4-e2b/model.litertlm ./pos
 ```
 
 Nothing else to start. What it costs: cgo, so cross-compilation stops working
-and every target needs a C++ toolchain — the pure-Go SQLite driver was chosen
-to avoid exactly that. LiteRT-LM has no public shared-library target yet
+and every target needs a C++ toolchain — the pure-Go SQLite driver was chosen to
+avoid exactly that. LiteRT-LM has no public shared-library target yet
 ([#2154](https://github.com/google-ai-edge/LiteRT-LM/issues/2154)), so the C API
 comes from building the repo with Bazel. And because the C surface generates
 text and nothing else, tool calling moves into the prompt rather than being
 handled for you.
 
-Both backends implement the same `Engine` interface and run the same agent loop
-against the same tools, so the feature behaves identically either way.
+The model file is a multi-gigabyte `.litertlm` either way, so a local model
+always means a second artefact. The only question is whether cgo comes with it.
+Both backends implement the same interface and run the same loop against the
+same tools, so the feature behaves identically.
+
+#### If something is wrong
+
+| What you see | What it means |
+|---|---|
+| No **Assistant** in the sidebar | `POS_ASSISTANT_URL` is unset, the server is not running, or you are signed in as a cashier — it is manager and above. Check the startup log for `assistant ready`. |
+| *The model is not answering* | The server stopped. Restart `litert-lm serve`. |
+| *That took too long* | The model is genuinely too slow on this hardware for that question. Ask something narrower. |
+| Answers with no **where these figures came from** | The model answered without consulting the shop, which usually means it does not support tool calling. Check the model, not the POS. |
+| Wrong language, with a note under the answer | A small model reaching for the wrong script. The figures above it still came from the database. |
 
 ### What it can and cannot do
 
@@ -715,12 +779,6 @@ pages render in full, and the app degrades to a plain server-rendered site.
 
 All optional; the defaults suit a single shop on a counter machine.
 
-Assistant variables are all empty by default, which is what keeps the feature
-off: `POS_ASSISTANT_URL` for the server backend, or `POS_ASSISTANT_MODEL_PATH`
-with a `-tags litertlm` build for the embedded one. `POS_ASSISTANT_MODEL`
-(default `gemma-4-E2B-it`), `POS_ASSISTANT_KEY` and `POS_ASSISTANT_BACKEND`
-(`cpu` or `gpu`) fill in the rest.
-
 | Variable | Default | Meaning |
 |---|---|---|
 | `POS_ADDR` | `:8080` | Listen address |
@@ -731,6 +789,17 @@ with a `-tags litertlm` build for the embedded one. `POS_ASSISTANT_MODEL`
 | `POS_ADMIN_USER` / `POS_ADMIN_PASSWORD` / `POS_ADMIN_PIN` | `owner` / `changeme` / `1234` | First-run credentials |
 | `POS_SKIP_SEED` | unset | Start with an empty catalogue |
 | `POS_SEED_HISTORY` | unset | Set to `0` for the catalogue without sales history |
+
+The assistant is off until one of the first two is set. See
+[Setting it up](#setting-it-up) for the whole sequence.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `POS_ASSISTANT_URL` | unset | An OpenAI-compatible server, e.g. `http://127.0.0.1:9379/v1`. Setting it turns the assistant on. |
+| `POS_ASSISTANT_MODEL` | `gemma-4-E2B-it` | The model id that server exposes. With the LiteRT-LM CLI this is whatever you named it on `import`, not the filename. |
+| `POS_ASSISTANT_KEY` | unset | Bearer token, if the server wants one. A local one usually does not. |
+| `POS_ASSISTANT_MODEL_PATH` | unset | A `.litertlm` file to load into this process. Needs a `-tags litertlm` build; without one the app says so and stays off. |
+| `POS_ASSISTANT_BACKEND` | `cpu` | `cpu` or `gpu`, for the embedded backend. |
 
 Shop details, currency, tax rates, payment methods, receipt text, and whether
 prices include tax are all edited in the app under **Settings**.
