@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page" data-page-title="Sales">
     <div class="page__head">
       <div>
@@ -86,7 +86,7 @@
           </thead>
           <tbody>
             {{range .Sales}}
-              <tr class="rowlink" hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML">
+              <tr class="rowlink" hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
                 <td><strong>{{.ReceiptNo}}</strong>{{if .CustomerNam}}<div class="tiny faint">{{.CustomerNam}}</div>{{end}}</td>
                 <td class="small muted nowrap">{{datetime .CreatedAt}}</td>
                 <td class="small">{{.UserName}}</td>
@@ -99,7 +99,7 @@
                     {{if .IsRefundable}}
                       <button class="btn btn--sm" title="Refund"
                               onclick="event.stopPropagation()"
-                              hx-get="/sales/{{.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML">Refund</button>
+                              hx-get="/sales/{{.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">Refund</button>
                     {{end}}
                   </div>
                 </td>
@@ -174,7 +174,7 @@
     {{end}}
     {{if .Sale.IsRefundable}}
       <button class="btn btn--primary"
-              hx-get="/sales/{{.Sale.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML">Refund items</button>
+              hx-get="/sales/{{.Sale.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">Refund items</button>
     {{end}}
   </div>
 {{template "modal_close"}}

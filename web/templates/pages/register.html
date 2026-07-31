@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page page--flush" data-page-title="Register">
     <div class="till">
 
@@ -134,7 +134,7 @@
     <span id="cart-head-count" class="badge" data-tone="accent">{{qty .Cart.ItemCount}} items</span>
     <span class="spacer"></span>
     <button type="button" class="btn btn--ghost btn--icon btn--sm" title="Held sales (F4)" data-shortcut="held"
-            hx-get="/register/held" hx-target="#modal-host" hx-swap="innerHTML">
+            hx-get="/register/held" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
       {{template "icon" "pause"}}
     </button>
     <span id="held-badge">
@@ -149,7 +149,7 @@
 {{end}}
 
 {{define "cart_lines"}}
-<div class="cart__lines" id="cart-lines">
+<div class="cart__lines" id="cart-lines"{{if .OOB}} hx-swap-oob="true"{{end}}>
   {{if .Cart.Items}}
     {{range .Cart.Items}}
       <div class="line">
@@ -173,7 +173,7 @@
           {{if .Discount}}<span class="line__discount">−{{$.Settings.Currency}}{{money .Discount}}</span>{{end}}
           <span class="spacer"></span>
           <button type="button" class="btn btn--ghost btn--icon btn--sm" title="Change price or discount"
-                  hx-get="/register/line/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML">
+                  hx-get="/register/line/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
             {{template "icon" "percent"}}
           </button>
           <button type="button" class="btn btn--ghost btn--icon btn--sm" title="Remove"
@@ -193,7 +193,7 @@
 {{end}}
 
 {{define "cart_summary"}}
-<div class="cart__summary" id="cart-summary">
+<div class="cart__summary" id="cart-summary"{{if .OOB}} hx-swap-oob="true"{{end}}>
   {{if .CartCustomer}}
     <div class="row row--tight" style="margin-bottom: var(--sp-2)">
       <span class="badge" data-tone="accent">{{template "icon" "users"}} {{.CartCustomer.Name}} · {{.CartCustomer.Points}} pts</span>
@@ -224,11 +224,11 @@
       {{template "icon" "pause"}} Hold
     </button>
     <button type="button" class="btn btn--sm" title="Whole-basket discount (F6)" data-shortcut="discount"
-            hx-get="/register/discount" hx-target="#modal-host" hx-swap="innerHTML">
+            hx-get="/register/discount" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
       {{template "icon" "percent"}} Discount
     </button>
     <button type="button" class="btn btn--sm" title="Attach a customer"
-            hx-get="/register/customers" hx-target="#modal-host" hx-swap="innerHTML">
+            hx-get="/register/customers" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
       {{template "icon" "users"}} Customer
     </button>
   </div>
@@ -243,7 +243,7 @@
       {{template "icon" "trash"}} Clear
     </button>
     <button type="button" class="btn btn--sm" title="Note on this sale"
-            hx-get="/register/note" hx-target="#modal-host" hx-swap="innerHTML">
+            hx-get="/register/note" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
       {{template "icon" "edit"}} Note
     </button>
   </div>
@@ -251,7 +251,7 @@
   <div class="cart__pay">
     <button type="button" class="btn btn--money btn--block" data-shortcut="pay"
             {{if not .Cart.Items}}disabled{{end}}
-            hx-get="/register/pay" hx-target="#modal-host" hx-swap="innerHTML">
+            hx-get="/register/pay" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
       Pay {{.Settings.Currency}}{{money .Cart.Total}} <span class="kbd">F2</span>
     </button>
   </div>
@@ -264,8 +264,8 @@
 {{define "cart_state"}}
 {{template "cart_lines" .}}
 {{template "cart_summary" .}}
-<span id="cart-head-count" class="badge" data-tone="accent">{{qty .Cart.ItemCount}} items</span>
-<span id="held-badge">
+<span id="cart-head-count" class="badge" data-tone="accent"{{if .OOB}} hx-swap-oob="true"{{end}}>{{qty .Cart.ItemCount}} items</span>
+<span id="held-badge"{{if .OOB}} hx-swap-oob="true"{{end}}>
   {{if .HeldCount}}<span class="badge" data-tone="low">{{.HeldCount}} held</span>{{end}}
 </span>
 {{end}}
@@ -300,7 +300,7 @@
                     <button class="btn btn--sm btn--danger btn--icon"
                             data-confirm="Discard this held sale?"
                             hx-post="/register/held/{{.ID}}/delete"
-                            hx-target="#modal-host" hx-swap="innerHTML">
+                            hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
                       {{template "icon" "trash"}}
                     </button>
                   </div>
@@ -332,7 +332,7 @@
              placeholder="Search by name or phone" autofocus
              hx-get="/register/customers"
              hx-trigger="input changed delay:200ms, search"
-             hx-target="#modal-host" hx-swap="innerHTML">
+             hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
     </div>
     <div class="searchresults mt-3">
       {{range .Customers}}
@@ -426,7 +426,7 @@
 {{define "payment_modal"}}
 {{template "modal_open" dict "Title" "Take payment" "Subtitle" "Split across as many tenders as you need" "Size" "modal--md"}}
   <form hx-post="/register/pay"
-        hx-target="#modal-host" hx-swap="innerHTML"
+        hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset"
         data-due="{{moneyRaw .Cart.Total}}">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <div class="modal__body">
@@ -482,34 +482,35 @@
 {{template "modal_close"}}
 {{end}}
 
+{{/* The response targets #modal-host with the confirmation dialog; the fresh
+     (now empty) cart rides along out of band. */}}
 {{define "sale_complete"}}
+{{template "modal_open" dict "Title" "Sale complete" "Subtitle" .Completed.ReceiptNo "Size" "modal--sm"}}
+  <div class="modal__body center">
+    <div style="font-size: 2.75rem">✅</div>
+    {{if gt (cents .Change) 0}}
+      <div class="paychange mt-3">
+        <span>Change due</span>
+        <strong>{{.Settings.Currency}}{{money .Change}}</strong>
+      </div>
+    {{else}}
+      <p class="muted mt-3">Exact payment — no change due.</p>
+    {{end}}
+    <p class="mt-3"><strong>{{.Settings.Currency}}{{money .Completed.Total}}</strong> taken · {{.Completed.PaymentSummary}}</p>
+    {{if gt .Points 0}}<p class="small mt-2">{{.Points}} loyalty points awarded.</p>{{end}}
+  </div>
+  <div class="modal__foot">
+    <a class="btn" href="/sales/{{.Completed.ID}}/receipt?print=1" target="_blank" rel="noopener">
+      {{template "icon" "print"}} Print receipt
+    </a>
+    <span class="spacer"></span>
+    <button type="button" class="btn btn--primary" data-close-modal data-autofocus autofocus>
+      Next customer
+    </button>
+  </div>
+{{template "modal_close"}}
+
 {{template "cart_state" .}}
-<div id="modal-host" hx-swap-oob="innerHTML">
-  {{template "modal_open" dict "Title" "Sale complete" "Subtitle" .Completed.ReceiptNo "Size" "modal--sm"}}
-    <div class="modal__body center">
-      <div style="font-size: 2.75rem">✅</div>
-      {{if gt (cents .Change) 0}}
-        <div class="paychange mt-3">
-          <span>Change due</span>
-          <strong>{{.Settings.Currency}}{{money .Change}}</strong>
-        </div>
-      {{else}}
-        <p class="muted mt-3">Exact payment — no change due.</p>
-      {{end}}
-      <p class="mt-3"><strong>{{.Settings.Currency}}{{money .Completed.Total}}</strong> taken · {{.Completed.PaymentSummary}}</p>
-      {{if gt .Points 0}}<p class="small mt-2">{{.Points}} loyalty points awarded.</p>{{end}}
-    </div>
-    <div class="modal__foot">
-      <a class="btn" href="/sales/{{.Completed.ID}}/receipt?print=1" target="_blank" rel="noopener">
-        {{template "icon" "print"}} Print receipt
-      </a>
-      <span class="spacer"></span>
-      <button type="button" class="btn btn--primary" data-close-modal data-autofocus autofocus>
-        Next customer
-      </button>
-    </div>
-  {{template "modal_close"}}
-</div>
 {{end}}
 
 {{define "line_edit_modal"}}

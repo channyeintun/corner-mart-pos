@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page" data-page-title="Purchasing">
     <div class="page__head">
       <div>
@@ -7,7 +7,7 @@
         <p>Raise orders with your wholesalers and book the delivery straight into stock.</p>
       </div>
       <span class="spacer"></span>
-      <button class="btn btn--primary" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML">
+      <button class="btn btn--primary" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
         {{template "icon" "plus"}} New purchase order
       </button>
     </div>
@@ -17,7 +17,7 @@
         <div class="card__head">
           <h3>{{len .LowStock}} products need reordering</h3>
           <span class="spacer"></span>
-          <button class="btn btn--sm" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML">Build an order</button>
+          <button class="btn btn--sm" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">Build an order</button>
         </div>
         <div class="card__body card__body--flush">
           <div class="tablewrap">

@@ -370,16 +370,31 @@
     overscroll-behavior: contain;
   }
 
+  /* The swapped region is a flex column filling the scroller, so a full-height
+     screen like the register can stretch while ordinary pages still scroll. */
+  #page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+
   .page {
     padding: var(--sp-5);
     max-width: 96rem;
+    width: 100%;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
     gap: var(--sp-5);
   }
   .page--wide { max-width: none; }
-  .page--flush { padding: 0; max-width: none; height: 100%; }
+  .page--flush {
+    padding: 0;
+    max-width: none;
+    flex: 1;
+    min-height: 0;
+    gap: 0;
+  }
 
   .page__head {
     display: flex;
@@ -812,16 +827,20 @@
   @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 
   /* --- toasts --- */
+  /* Top-centre, not bottom-right: the till's pay button lives in the bottom
+     right corner and a toast must never sit on top of it. */
   .toasts {
     position: fixed;
-    bottom: var(--sp-5);
-    right: var(--sp-5);
+    top: calc(var(--topbar-h) + var(--sp-3));
+    left: 50%;
+    translate: -50% 0;
     z-index: 200;
     display: flex;
     flex-direction: column;
+    align-items: center;
     gap: var(--sp-2);
     pointer-events: none;
-    max-width: min(24rem, calc(100vw - 2rem));
+    max-width: min(26rem, calc(100vw - 2rem));
   }
   .toast {
     display: flex;
@@ -845,11 +864,11 @@
   .toast__msg { flex: 1; min-width: 0; }
 
   @keyframes toast-in {
-    from { opacity: 0; transform: translateX(16px) scale(0.97); }
+    from { opacity: 0; transform: translateY(-12px) scale(0.97); }
     to { opacity: 1; transform: none; }
   }
   @keyframes toast-out {
-    to { opacity: 0; transform: translateX(16px) scale(0.97); }
+    to { opacity: 0; transform: translateY(-8px) scale(0.97); }
   }
 
   /* --- progress bars --- */
@@ -875,6 +894,8 @@
   .sparkbars__bar {
     flex: 1;
     min-width: 2px;
+    /* A quiet hour still reads as a bar rather than vanishing to nothing. */
+    min-height: 3px;
     border-radius: 3px 3px 0 0;
     background: linear-gradient(to top, var(--brand-600), var(--brand-400));
     opacity: 0.9;
@@ -1032,7 +1053,7 @@
   .till {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 26rem;
-    height: 100%;
+    flex: 1;
     min-height: 0;
     background: var(--bg-sunken);
   }
@@ -1470,9 +1491,11 @@
   }
 }
 
-/* View Transitions: cross-fade the page region on navigation. */
-@view-transition { navigation: auto; }
-::view-transition-old(page) { animation: vt-out 140ms var(--ease) both; }
-::view-transition-new(page) { animation: vt-in 200ms var(--ease) both; }
-@keyframes vt-out { to { opacity: 0; } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(4px); } }
+/* Page cross-fade. htmx tags freshly swapped nodes with .htmx-added during the
+   settle phase, which is a deterministic hook — unlike the View Transitions
+   API, two of these can overlap harmlessly. */
+#page.htmx-added { animation: page-in 200ms var(--ease) both; }
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}

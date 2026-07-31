@@ -7,12 +7,18 @@
   'use strict';
 
   // ---------------------------------------------------------------- htmx --
-  htmx.config.globalViewTransitions = true;
+  // No View Transitions API: the till fires swaps faster than a transition can
+  // finish, and the browser aborts one that starts while another is running.
+  // The page cross-fade is a plain CSS animation on the swapped region instead.
+  htmx.config.globalViewTransitions = false;
   htmx.config.scrollBehavior = 'instant';
+  // Back and forward re-fetch instead of replaying a cached snapshot. The
+  // server is on this machine, and a till must never show stale stock.
+  htmx.config.historyCacheSize = 0;
+  htmx.config.refreshOnHistoryMiss = false;
   htmx.config.selfRequestsOnly = true;
   htmx.config.defaultFocusScroll = false;
   htmx.config.includeIndicatorStyles = false;
-  htmx.config.historyCacheSize = 20;
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
@@ -70,34 +76,53 @@
   // scrolls on its own. We restore a remembered offset when returning to a
   // path and otherwise start a genuinely new page at the top.
   const scrollMemory = new Map();
-  let navKeyAtRequest = null;
 
   const pathKey = () => location.pathname + location.search;
   const scroller = () => $('#scroller');
 
-  function remember() {
+  // currentKey is the URL the visible content belongs to. It only changes when
+  // a swap actually navigated somewhere, which is exactly when scroll should
+  // move — filters, paging, and cart updates all leave it alone.
+  let currentKey = pathKey();
+
+  function remember(key) {
     const el = scroller();
-    if (el) scrollMemory.set(pathKey(), el.scrollTop);
+    if (el) scrollMemory.set(key || currentKey, el.scrollTop);
   }
 
-  document.addEventListener('htmx:beforeRequest', function (evt) {
-    if (evt.detail.boosted) {
-      remember();
-      navKeyAtRequest = pathKey();
-    }
-  });
+  // Remember where we were before any request that might navigate away.
+  document.addEventListener('htmx:beforeRequest', function () { remember(); });
+  window.addEventListener('beforeunload', function () { remember(); });
 
-  document.addEventListener('htmx:afterSettle', function (evt) {
-    if (!evt.detail.boosted) return;
-    const el = scroller();
-    if (!el) return;
+  function settled() {
     const key = pathKey();
-    if (key === navKeyAtRequest) return;   // same page re-render: do not move
-    el.scrollTop = scrollMemory.get(key) || 0;
-    navKeyAtRequest = null;
+    if (key === currentKey) return;   // same page re-render: do not move
+    currentKey = key;
+    const el = scroller();
+    if (el) el.scrollTop = scrollMemory.get(key) || 0;
+    syncShell();
+  }
+
+  // Both a boosted navigation and a back/forward restore end in a settle.
+  document.addEventListener('htmx:afterSettle', settled);
+  document.addEventListener('htmx:historyRestore', function () {
+    requestAnimationFrame(settled);
   });
 
-  window.addEventListener('beforeunload', remember);
+  // syncShell keeps the parts outside the swapped region honest: the sidebar's
+  // active item and the topbar heading.
+  function syncShell() {
+    const path = location.pathname;
+    $$('.navlink').forEach(function (link) {
+      const href = link.getAttribute('href');
+      const active = href === '/' ? path === '/' : path.startsWith(href);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    const heading = $('[data-page-title]');
+    const title = $('#topbar-title');
+    if (heading && title) title.textContent = heading.dataset.pageTitle;
+  }
 
   // ----------------------------------------------------------- progress ---
   const progress = () => $('#progress');
@@ -187,10 +212,11 @@
 
   document.body.addEventListener('pos:closeModal', closeDialogs);
 
-  document.addEventListener('htmx:afterSwap', function (evt) {
-    const dlg = evt.target.querySelector ? evt.target.querySelector('dialog.modal') : null;
+  // Any dialog that lands in the DOM — as the swap target, inside it, or via an
+  // out-of-band swap — is opened once the settle is done.
+  document.addEventListener('htmx:afterSettle', function () {
+    const dlg = $('dialog.modal:not([open])');
     if (dlg) openDialog(dlg);
-    else if (evt.target.matches && evt.target.matches('dialog.modal')) openDialog(evt.target);
   });
 
   // Clicking the backdrop (outside the panel) dismisses the dialog.
@@ -366,12 +392,4 @@
     if (window.confirm(message)) evt.detail.issueRequest(true);
   });
 
-  // -------------------------------------------------------- page titles ---
-  // htmx updates document.title from the response, but the in-page heading
-  // lives outside the swapped region, so mirror it here.
-  document.addEventListener('htmx:afterSettle', function () {
-    const heading = $('[data-page-title]');
-    const target = $('#topbar-title');
-    if (heading && target) target.textContent = heading.dataset.pageTitle;
-  });
 })();

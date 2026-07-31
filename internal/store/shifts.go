@@ -140,14 +140,17 @@ func (s *Store) withShiftTotals(ctx context.Context, sh models.Shift) (models.Sh
 	}
 
 	// SUM over the join multiplies the sale total by its payment count, so read
-	// the basket total separately.
-	var saleTotal int64
+	// the basket total separately. Change given back leaves the drawer, so it
+	// comes off the cash taken.
+	var saleTotal, changeGiven int64
 	err = s.db.QueryRowContext(ctx, `
-		SELECT COALESCE(SUM(total_cents), 0) FROM sales
-		WHERE shift_id = ? AND status IN ('completed', 'refunded', 'partial_refund')`, sh.ID).Scan(&saleTotal)
+		SELECT COALESCE(SUM(total_cents), 0), COALESCE(SUM(change_cents), 0) FROM sales
+		WHERE shift_id = ? AND status IN ('completed', 'refunded', 'partial_refund')`,
+		sh.ID).Scan(&saleTotal, &changeGiven)
 	if err != nil {
 		return sh, wrap("shift basket total", err)
 	}
+	cash -= changeGiven
 
 	var refunds, refundsCash int64
 	err = s.db.QueryRowContext(ctx, `

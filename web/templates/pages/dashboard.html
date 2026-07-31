@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page" data-page-title="Dashboard">
     <div class="page__head">
       <div>
@@ -125,7 +125,7 @@
                 <tbody>
                   {{range .Board.RecentSales}}
                     <tr class="rowlink"
-                        hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML">
+                        hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
                       <td class="shrink"><span class="badge">{{.ReceiptNo}}</span></td>
                       <td class="small muted">{{timeOnly .CreatedAt}} · {{.UserName}}</td>
                       <td class="shrink">{{template "salestatus" .}}</td>

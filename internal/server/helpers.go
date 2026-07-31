@@ -38,6 +38,7 @@ func (s *Server) view(r *http.Request, data map[string]any) map[string]any {
 	data["Path"] = r.URL.Path
 	data["Query"] = r.URL.Query()
 	data["BaseQuery"] = baseQuery(r)
+	data["AssetV"] = s.assetVer
 	if _, ok := data["Nav"]; !ok {
 		data["Nav"] = navKey(r.URL.Path)
 	}
@@ -94,11 +95,16 @@ func navKey(path string) string {
 func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, page string, data map[string]any) {
 	full := s.view(r, data)
 	var err error
-	if isHTMX(r) && r.Header.Get("HX-History-Restore-Request") != "true" {
+	switch {
+	case r.Header.Get("HX-History-Restore-Request") == "true":
+		// Back or forward: htmx refills the history element, so send exactly
+		// what belongs inside it.
+		err = s.render.Fragment(w, http.StatusOK, page, "restore", full)
+	case isHTMX(r):
 		// "fragment" carries the <title> and the out-of-band shell updates
 		// alongside the swapped region.
 		err = s.render.Fragment(w, http.StatusOK, page, "fragment", full)
-	} else {
+	default:
 		err = s.render.Page(w, http.StatusOK, page, full)
 	}
 	if err != nil {

@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page" data-page-title="Inventory">
     <div class="page__head">
       <div>
@@ -103,7 +103,7 @@
                 <td class="shrink">
                   <div class="table__actions">
                     <button class="btn btn--sm" title="Receive, adjust, or write off"
-                            hx-get="/inventory/adjust?product={{.ID}}" hx-target="#modal-host" hx-swap="innerHTML">
+                            hx-get="/inventory/adjust?product={{.ID}}" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
                       {{template "icon" "edit"}}
                     </button>
                   </div>

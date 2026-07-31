@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Sign in · {{.Settings.StoreName}}</title>
-  <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/app.css?v={{.AssetV}}">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234f46e5'/><text y='68' x='50' text-anchor='middle' font-size='56' font-family='system-ui' font-weight='700' fill='white'>P</text></svg>">
-  <script src="/static/js/htmx.min.js" defer></script>
-  <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/htmx.min.js?v={{.AssetV}}" defer></script>
+  <script src="/static/js/app.js?v={{.AssetV}}" defer></script>
 </head>
 <body>
   <main class="login">
@@ -42,7 +42,7 @@
 
           {{if .Staff}}
             <p class="login__switch mt-4">
-              Signed in as one of:
+              PIN sign-in for:
               {{range $i, $u := .Staff}}{{if $i}}, {{end}}<strong>{{$u.Name}}</strong>{{end}}
             </p>
           {{end}}

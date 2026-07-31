@@ -3,9 +3,13 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/channyeintun/pos/internal/config"
@@ -15,26 +19,53 @@ import (
 
 // Server holds everything the handlers need.
 type Server struct {
-	cfg    config.Config
-	store  *store.Store
-	render *render.Renderer
-	log    *slog.Logger
-	assets fs.FS
-	mux    *http.ServeMux
+	cfg      config.Config
+	store    *store.Store
+	render   *render.Renderer
+	log      *slog.Logger
+	assets   fs.FS
+	assetVer string
+	mux      *http.ServeMux
 }
 
 // New builds a server and registers every route.
 func New(cfg config.Config, st *store.Store, r *render.Renderer, assets fs.FS, log *slog.Logger) *Server {
 	s := &Server{
-		cfg:    cfg,
-		store:  st,
-		render: r,
-		log:    log,
-		assets: assets,
-		mux:    http.NewServeMux(),
+		cfg:      cfg,
+		store:    st,
+		render:   r,
+		log:      log,
+		assets:   assets,
+		assetVer: fingerprint(assets),
+		mux:      http.NewServeMux(),
 	}
 	s.routes()
 	return s
+}
+
+// fingerprint hashes the asset tree. Templates append it to every asset URL,
+// which is what makes the immutable cache header safe: change a stylesheet and
+// its URL changes with it.
+func fingerprint(assets fs.FS) string {
+	h := sha256.New()
+	err := fs.WalkDir(assets, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		f, err := assets.Open(path)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		io.WriteString(h, path)
+		_, err = io.Copy(h, f)
+		return err
+	})
+	if err != nil {
+		// A fingerprint we cannot compute must not be cacheable.
+		return strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
 // Handler returns the fully wrapped HTTP handler.

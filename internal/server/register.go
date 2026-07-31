@@ -592,6 +592,8 @@ func (s *Server) postCheckout(w http.ResponseWriter, r *http.Request) {
 	data["Completed"] = result.Sale
 	data["Change"] = result.Change
 	data["Points"] = result.Points
+	// The dialog is the primary swap, so the cart blocks travel out of band.
+	data["OOB"] = true
 	s.trigger(w, "pos:saleComplete", map[string]any{
 		"receipt": result.Sale.ReceiptNo,
 		"change":  result.Change.String(),

@@ -23,7 +23,7 @@ func (s *Store) EnsureAdmin(ctx context.Context, username, password, pin string)
 		return false, nil
 	}
 	_, err = s.CreateUser(ctx, NewUser{
-		Name:     "Store Owner",
+		Name:     "Owner",
 		Username: username,
 		Role:     models.RoleAdmin,
 		Color:    "#6366f1",
@@ -249,6 +249,7 @@ func (s *Store) SeedDemo(ctx context.Context, userID int64, withHistory bool) er
 		productIDs = append(productIDs, id)
 
 		if sp.stock > 0 {
+			opened := time.Now().AddDate(0, 0, -21)
 			if err := s.AdjustStock(ctx, StockChange{
 				ProductID: id,
 				Kind:      models.MoveReceive,
@@ -257,6 +258,7 @@ func (s *Store) SeedDemo(ctx context.Context, userID int64, withHistory bool) er
 				RefType:   "opening",
 				Note:      "Opening stock",
 				UserID:    userID,
+				At:        &opened,
 			}); err != nil {
 				return err
 			}
@@ -296,20 +298,6 @@ func (s *Store) SeedDemo(ctx context.Context, userID int64, withHistory bool) er
 // reports, dashboards, and stock levels all look like a store that has been
 // running for a while.
 func (s *Store) seedHistory(ctx context.Context, userID int64, productIDs []int64, rng *rand.Rand) error {
-	products, err := s.Products(ctx, ProductFilter{})
-	if err != nil {
-		return err
-	}
-	var sellable []models.Product
-	for _, p := range products {
-		if p.Price > 0 && !p.IsOpenPrice {
-			sellable = append(sellable, p)
-		}
-	}
-	if len(sellable) == 0 {
-		return nil
-	}
-
 	methods := []string{"cash", "cash", "cash", "card", "card", "mobile"}
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
@@ -317,6 +305,32 @@ func (s *Store) seedHistory(ctx context.Context, userID int64, productIDs []int6
 	for dayOffset := 20; dayOffset >= 0; dayOffset-- {
 		day := today.AddDate(0, 0, -dayOffset)
 		weekday := day.Weekday()
+
+		// Deliveries land every third morning, not daily — that is how a small
+		// shop actually restocks, and it leaves a realistic handful of lines
+		// sitting below their reorder level by the end of the run.
+		if dayOffset%3 == 0 && dayOffset > 0 {
+			delivery := day.Add(6 * time.Hour)
+			if err := s.seedDelivery(ctx, userID, delivery); err != nil {
+				return err
+			}
+		}
+
+		// Re-read the shelves after the delivery so the day only sells what is
+		// actually in stock.
+		stocked, err := s.Products(ctx, ProductFilter{})
+		if err != nil {
+			return err
+		}
+		var sellable []models.Product
+		for _, p := range stocked {
+			if p.Price > 0 && !p.IsOpenPrice && (!p.TrackStock || p.StockQty > 0) {
+				sellable = append(sellable, p)
+			}
+		}
+		if len(sellable) == 0 {
+			continue
+		}
 
 		// Weekend mornings are busier; Mondays are quiet.
 		volume := 34 + rng.Intn(18)
@@ -340,6 +354,79 @@ func (s *Store) seedHistory(ctx context.Context, userID int64, productIDs []int6
 			if err := s.seedSale(ctx, userID, sellable, methods, at, rng); err != nil {
 				return err
 			}
+		}
+
+		// Perishables get written off at close. Every convenience store throws
+		// away sandwiches and bakery, and the waste report should show it.
+		if err := s.seedWaste(ctx, userID, sellable, day.Add(22*time.Hour), rng); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// seedWaste writes off a little short-life stock at the end of a trading day.
+func (s *Store) seedWaste(ctx context.Context, userID int64, products []models.Product, at time.Time, rng *rand.Rand) error {
+	if at.After(time.Now()) {
+		return nil
+	}
+	perishable := map[string]bool{"Bakery": true, "Hot Food & Coffee": true, "Chilled & Frozen": true}
+	for _, p := range products {
+		if !perishable[p.CategoryName] || !p.TrackStock || p.StockQty < 3 {
+			continue
+		}
+		if rng.Intn(4) != 0 {
+			continue
+		}
+		err := s.AdjustStock(ctx, StockChange{
+			ProductID: p.ID,
+			Kind:      models.MoveWaste,
+			QtyDelta:  -float64(1 + rng.Intn(2)),
+			UnitCost:  p.Cost,
+			RefType:   "manual",
+			Note:      "End of day — past its date",
+			UserID:    userID,
+			At:        &at,
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// seedDelivery tops every low product back up to its reorder quantity and
+// books the movement at the given time, so the seeded ledger reads like a shop
+// that gets restocked each morning.
+func (s *Store) seedDelivery(ctx context.Context, userID int64, at time.Time) error {
+	if at.After(time.Now()) {
+		return nil
+	}
+	low, err := s.Products(ctx, ProductFilter{Stock: "low"})
+	if err != nil {
+		return err
+	}
+	for _, p := range low {
+		target := p.ReorderQty
+		if target <= 0 {
+			target = p.ReorderLevel * 2
+		}
+		delta := math.Ceil(target - p.StockQty)
+		if delta <= 0 {
+			continue
+		}
+		err := s.AdjustStock(ctx, StockChange{
+			ProductID: p.ID,
+			Kind:      models.MoveReceive,
+			QtyDelta:  delta,
+			UnitCost:  p.Cost,
+			RefType:   "delivery",
+			Note:      "Morning delivery",
+			UserID:    userID,
+			At:        &at,
+		})
+		if err != nil {
+			return err
 		}
 	}
 	return nil
@@ -375,11 +462,24 @@ func (s *Store) seedSale(ctx context.Context, userID int64, products []models.Pr
 		return err
 	}
 	added := false
+	seen := make(map[int64]bool, lines)
 	for i := 0; i < lines; i++ {
-		p := products[rng.Intn(len(products))]
+		// Re-read the shelf: the day's earlier baskets have already moved it,
+		// and the seed must never sell stock that is not there.
+		p, err := s.Product(ctx, products[rng.Intn(len(products))].ID)
+		if err != nil || seen[p.ID] {
+			continue
+		}
+		if p.TrackStock && p.StockQty <= 0 {
+			continue
+		}
+		seen[p.ID] = true
 		qty := float64(1)
 		if rng.Intn(5) == 0 {
 			qty = float64(2 + rng.Intn(2))
+		}
+		if p.TrackStock && qty > p.StockQty {
+			qty = p.StockQty
 		}
 		if err := s.AddToCart(ctx, cart.ID, p.ID, qty, nil); err != nil {
 			continue

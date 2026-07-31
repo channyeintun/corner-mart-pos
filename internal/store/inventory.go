@@ -22,6 +22,10 @@ type StockChange struct {
 	RefID     int64
 	Note      string
 	UserID    int64
+
+	// At back-dates the movement. Only imports and seeded history set it;
+	// everything else records the moment it happened.
+	At *time.Time
 }
 
 // applyStock moves stock and appends to the ledger inside an existing
@@ -49,12 +53,16 @@ func applyStock(ctx context.Context, tx *sql.Tx, c StockChange) error {
 		return wrap("update stock", err)
 	}
 
+	at := nowString()
+	if c.At != nil {
+		at = formatTime(*c.At)
+	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO stock_movements (product_id, kind, qty_delta, balance_after, unit_cost_cents,
 			ref_type, ref_id, note, user_id, created_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		c.ProductID, c.Kind, c.QtyDelta, balance, int64(c.UnitCost),
-		c.RefType, idArg(c.RefID), c.Note, idArg(c.UserID), nowString())
+		c.RefType, idArg(c.RefID), c.Note, idArg(c.UserID), at)
 	return wrap("record stock movement", err)
 }
 

@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page" data-page-title="Shift report">
     <div class="page__head">
       <div>
@@ -91,7 +91,7 @@
               <thead><tr><th>Receipt</th><th>Time</th><th>Status</th><th class="num">Total</th></tr></thead>
               <tbody>
                 {{range .Sales}}
-                  <tr class="rowlink" hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML">
+                  <tr class="rowlink" hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
                     <td><strong>{{.ReceiptNo}}</strong></td>
                     <td class="small muted">{{timeOnly .CreatedAt}}</td>
                     <td>{{template "salestatus" .}}</td>

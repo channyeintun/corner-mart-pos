@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page" data-page-title="{{.Product.Name}}">
     <div class="page__head">
       <div>
@@ -13,7 +13,7 @@
       </div>
       <span class="spacer"></span>
       {{if .User.IsManager}}
-        <button class="btn btn--primary" hx-get="/products/{{.Product.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML">
+        <button class="btn btn--primary" hx-get="/products/{{.Product.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
           {{template "icon" "edit"}} Edit
         </button>
       {{end}}

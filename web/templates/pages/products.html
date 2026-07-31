@@ -1,5 +1,5 @@
 {{define "content"}}
-<div id="page" style="view-transition-name: page">
+<div id="page">
   <div class="page" data-page-title="Products">
     <div class="page__head">
       <div>
@@ -12,7 +12,7 @@
         <a class="btn" href="/suppliers" preload>Suppliers</a>
         {{if .User.IsManager}}
           <button class="btn btn--primary"
-                  hx-get="/products/new" hx-target="#modal-host" hx-swap="innerHTML">
+                  hx-get="/products/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
             {{template "icon" "plus"}} New product
           </button>
         {{end}}
@@ -126,7 +126,7 @@
                   <div class="table__actions">
                     {{if $.User.IsManager}}
                       <button class="btn btn--sm btn--icon" title="Edit"
-                              hx-get="/products/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML">
+                              hx-get="/products/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
                         {{template "icon" "edit"}}
                       </button>
                       <button class="btn btn--sm btn--icon {{if .IsActive}}btn--danger{{end}}"
