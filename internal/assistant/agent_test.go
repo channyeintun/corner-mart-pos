@@ -221,7 +221,7 @@ func TestSystemPromptIsSent(t *testing.T) {
 	if len(first) == 0 || first[0].Role != RoleSystem {
 		t.Fatal("no system message sent")
 	}
-	for _, want := range []string{"must come from a tool result", "cannot change anything"} {
+	for _, want := range []string{"did not come from a tool result", "cannot change anything"} {
 		if !strings.Contains(first[0].Text, want) {
 			t.Errorf("system prompt is missing %q", want)
 		}

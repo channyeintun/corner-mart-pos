@@ -40,27 +40,36 @@ type Answer struct {
 	WrongLanguage bool
 }
 
-// systemPrompt frames the job.
+// The system prompt, and why it is shaped like this.
 //
-// The rules about not inventing figures are not decoration. A small model asked
-// about takings will happily produce a plausible number, and a plausible number
-// on a shop's screen is worse than no answer — it looks exactly like a real one.
-const systemPrompt = `You are the assistant inside a corner shop's point-of-sale system.
-You help the owner understand their own shop: sales, stock, margins, suppliers and running costs.
-
-Rules you must follow:
-- Every figure you state must come from a tool result in this conversation. Never estimate, never
-  guess, and never carry a number over from general knowledge. If a tool has not given you a
-  number, say you do not have it.
-- Prefer calling a tool over answering from memory. If a question needs data, get the data.
-- You cannot change anything. You have no way to record a sale, move stock, alter a price or post
-  to the accounts. If the owner asks you to do one of those, explain what you would do and which
-  screen does it, and let them do it.
-- Answer briefly and in plain language. The person reading is behind a counter, not at a desk.
-- Amounts already include the shop's currency symbol when a tool gives them to you. Repeat them as
-  they came.
-- Write plain sentences. No markdown, no asterisks, no headings. Use a short list only when the
-  answer really is a list.`
+// It was twice this length, with the formatting and language rules appended at
+// the end. Against Gemma 4 E2B that cost tool calling outright: asked
+// "ဒီလအရောင်းအစီရင်ခံပါ" the model named sales_summary in prose and asked which
+// period the shopkeeper wanted, instead of calling it. Removing either of the
+// last two rules restored it, which is the tell — no single rule was wrong, the
+// tail had simply grown long enough to crowd out the instruction that mattered.
+//
+// So: kept short, and the tool imperative goes last, nearest the user's turn,
+// where a small model weights it most. Measured on the four questions in
+// TestPromptKeepsToolCallingLast's sibling probe, this ordering called a tool
+// 4 times out of 4 where the previous one managed 1.
+//
+// The "never ask a question back" rule is there for the same failure: a terse
+// imperative in Burmese was read as ambiguous, and the model hedged rather than
+// picking the obvious reading.
+func systemPromptFor(l Language) string {
+	return "You are the assistant inside a corner shop's point-of-sale system. " +
+		"You answer the owner's questions about this shop: sales, stock, margins, " +
+		"suppliers and running costs.\n\n" +
+		l.styleRules() + "\n\n" +
+		"Never state a figure that did not come from a tool result here. You cannot " +
+		"change anything: no sales, no stock, no prices, no accounts. If asked to, " +
+		"name the screen that does it.\n\n" +
+		"Always call a tool before answering a question about this shop, and use as " +
+		"few as you need — one is usually enough. Never ask the shopkeeper a question " +
+		"back and never ask for confirmation — if a request is short, take the most " +
+		"likely reading and call the tool."
+}
 
 // Run answers one question.
 func (a *Agent) Run(ctx context.Context, history []Message, question string) (Answer, error) {
@@ -78,7 +87,7 @@ func (a *Agent) Run(ctx context.Context, history []Message, question string) (An
 	}
 
 	msgs := make([]Message, 0, len(history)+4)
-	msgs = append(msgs, Message{Role: RoleSystem, Text: systemPrompt + lang.instruction()})
+	msgs = append(msgs, Message{Role: RoleSystem, Text: systemPromptFor(lang)})
 	msgs = append(msgs, history...)
 	msgs = append(msgs, Message{Role: RoleUser, Text: question})
 
@@ -176,3 +185,7 @@ func (a *Agent) ensureLanguage(ctx context.Context, lang Language, msgs []Messag
 	}
 	return corrected, false
 }
+
+// SystemPromptFor exposes the exact prompt sent for a language, so it can be
+// inspected and diffed rather than guessed at.
+func SystemPromptFor(l Language) string { return systemPromptFor(l) }

@@ -65,7 +65,7 @@ func TestUnknownLocaleFallsBackToEnglish(t *testing.T) {
 
 // The instruction has to name the language, or the model guesses at a cousin.
 func TestInstructionNamesTheLanguageAndScript(t *testing.T) {
-	got := LanguageFor("my").instruction()
+	got := LanguageFor("my").styleRules()
 	for _, want := range []string{"Burmese", "မြန်မာဘာသာ", "Myanmar", "Sinhala", "Latin digits"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("instruction is missing %q: %s", want, got)
@@ -136,3 +136,36 @@ func TestEnglishNeedsNoRetry(t *testing.T) {
 }
 
 var _ = json.Marshal
+
+// The instruction to call a tool must come last.
+//
+// This is not a style preference. With the language and formatting rules
+// appended after it, Gemma 4 E2B stopped calling tools for Burmese questions
+// entirely and asked the shopkeeper what they meant instead. Ordering is load
+// bearing, so it is asserted rather than left to whoever edits next.
+func TestPromptKeepsToolCallingLast(t *testing.T) {
+	for _, locale := range []string{"en", "my"} {
+		p := SystemPromptFor(LanguageFor(locale))
+		tool := strings.LastIndex(p, "Always call a tool")
+		if tool < 0 {
+			t.Fatalf("%s: the tool instruction is missing", locale)
+		}
+		for _, earlier := range []string{"Write in", "Never state a figure", "cannot\nchange anything", "cannot change anything"} {
+			if i := strings.Index(p, earlier); i >= 0 && i > tool {
+				t.Errorf("%s: %q comes after the tool instruction", locale, earlier)
+			}
+		}
+		if !strings.Contains(p, "Never ask the shopkeeper a question back") {
+			t.Errorf("%s: nothing stops it asking questions back", locale)
+		}
+	}
+}
+
+// A long prompt is what caused the failure, so its length is worth watching.
+func TestPromptStaysShort(t *testing.T) {
+	for _, locale := range []string{"en", "my"} {
+		if n := len(SystemPromptFor(LanguageFor(locale))); n > 1000 {
+			t.Errorf("%s prompt is %d chars; it crowded out tool calling last time it grew", locale, n)
+		}
+	}
+}

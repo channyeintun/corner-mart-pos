@@ -43,19 +43,23 @@ func LanguageFor(locale string) Language {
 	return languages["en"]
 }
 
-// instruction is the line added to the system prompt.
+// styleRules is the language and formatting paragraph of the system prompt.
 //
 // It names the wrong scripts explicitly. "Answer in Burmese" alone left the
 // model free to reach for a neighbour; listing what not to use did not.
-func (l Language) instruction() string {
+//
+// It sits in the middle of the prompt rather than at the end. Appended last it
+// crowded out tool calling — see the note on systemPromptFor.
+func (l Language) styleRules() string {
 	if l.Locale == "en" {
-		return "\n- Answer in English."
+		return "Write in English. Plain sentences, no markdown. Repeat every amount " +
+			"exactly as a tool gave it, with its currency symbol."
 	}
 	return fmt.Sprintf(
-		"\n- Answer entirely in %s (%s), written in %s script. Do not use Sinhala, Thai, "+
-			"Khmer, Devanagari or any other script. Keep every amount exactly as the tool "+
-			"gave it to you, in Latin digits with its currency symbol — do not convert the "+
-			"numerals and do not translate the symbol.",
+		"Write in %s (%s), %s script only — never Sinhala, Thai, Khmer or Devanagari. "+
+			"Plain sentences, no markdown. Repeat every amount exactly as a tool gave it, "+
+			"in Latin digits with its currency symbol: do not convert the numerals and do "+
+			"not translate the symbol.",
 		l.Name, l.Native, l.Script)
 }
 
