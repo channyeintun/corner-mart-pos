@@ -13,7 +13,7 @@ func (s *Server) getDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderPage(w, r, "dashboard", map[string]any{
-		"Title":     "Dashboard",
+		"Title":     s.tr(r).T("dashboard.dashboard"),
 		"Nav":       "dashboard",
 		"Board":     board,
 		"MaxHourly": maxSeries(board.Hourly),

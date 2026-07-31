@@ -75,7 +75,7 @@ func (s *Server) getRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data["Title"] = "Register"
+	data["Title"] = s.tr(r).T("common.register")
 	data["Categories"] = categories
 	data["GridProducts"] = products
 	data["ActiveCategory"] = category
@@ -139,7 +139,7 @@ func (s *Server) postScan(w http.ResponseWriter, r *http.Request) {
 
 	product, multiplier, err := s.store.ProductByBarcode(r.Context(), code)
 	if err != nil {
-		s.toast(w, "error", "No product matches "+code)
+		s.toast(w, "error", s.tr(r).T("toast.no_product_matches", code))
 		s.trigger(w, "pos:scanMiss", map[string]string{"code": code})
 		s.cartState(w, r)
 		return
@@ -340,7 +340,7 @@ func (s *Server) postCartDiscount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if discount > 0 {
-		s.toast(w, "success", "Discount of "+discount.String()+" applied")
+		s.toast(w, "success", s.tr(r).T("toast.discount_applied", discount.String()))
 	}
 	s.closeModal(w)
 	s.cartState(w, r)
@@ -396,7 +396,7 @@ func (s *Server) postCartClear(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Basket cleared")
+	s.toast(w, "info", s.tr(r).T("toast.basket_cleared"))
 	s.closeModal(w)
 	s.cartState(w, r)
 }
@@ -415,7 +415,7 @@ func (s *Server) postCartHold(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Sale held")
+	s.toast(w, "success", s.tr(r).T("toast.sale_held"))
 	s.closeModal(w)
 	s.cartState(w, r)
 }
@@ -441,7 +441,7 @@ func (s *Server) postResumeHeld(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Sale resumed")
+	s.toast(w, "success", s.tr(r).T("toast.sale_resumed"))
 	s.closeModal(w)
 	s.cartState(w, r)
 }
@@ -455,7 +455,7 @@ func (s *Server) postDeleteHeld(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Held sale discarded")
+	s.toast(w, "info", s.tr(r).T("toast.held_sale_discarded"))
 	held, err := s.store.HeldSales(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
@@ -489,7 +489,7 @@ func (s *Server) getPayment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(cart.Items) == 0 {
-		s.toast(w, "error", "Add something to the basket first")
+		s.toast(w, "error", s.tr(r).T("toast.basket_empty_first"))
 		w.Header().Set("HX-Reswap", "none")
 		w.WriteHeader(http.StatusOK)
 		return

@@ -1,28 +1,28 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Suppliers">
+  <div class="page" data-page-title="{{t "common.suppliers"}}">
     <div class="page__head">
       <div>
-        <h2>Suppliers</h2>
-        <p>Who you buy from, and who the reorder suggestions get grouped under.</p>
+        <h2>{{t "common.suppliers"}}</h2>
+        <p>{{t "suppliers.who_you_buy_from_and_who_the_reorder"}}</p>
       </div>
       <span class="spacer"></span>
-      <a class="btn" href="/products" preload>{{template "icon" "arrow-left"}} Products</a>
+      <a class="btn" href="/products" preload>{{template "icon" "arrow-left"}} {{t "common.products"}}</a>
       <button class="btn btn--primary" onclick="document.getElementById('s-name').focus()">
-        {{template "icon" "plus"}} New supplier
+        {{template "icon" "plus"}} {{t "suppliers.new_supplier"}}
       </button>
     </div>
 
     <div class="grid grid--list">
       <div class="card">
-        <div class="card__head"><h3>All suppliers</h3></div>
+        <div class="card__head"><h3>{{t "common.all_suppliers"}}</h3></div>
         <div class="card__body card__body--flush">
           {{template "supplier_list" .}}
         </div>
       </div>
 
       <div class="card">
-        <div class="card__head"><h3>Add a supplier</h3></div>
+        <div class="card__head"><h3>{{t "suppliers.add_a_supplier"}}</h3></div>
         <div class="card__body">
           <form class="col"
                 hx-post="/suppliers"
@@ -31,17 +31,17 @@
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
             <div class="formgrid formgrid--tight">
               <div class="field span-2">
-                <label for="s-name">Business name</label>
+                <label for="s-name">{{t "suppliers.business_name"}}</label>
                 <input class="input" id="s-name" name="name" required placeholder=" ">
               </div>
-              <div class="field"><label for="s-contact">Contact</label><input class="input" id="s-contact" name="contact" placeholder=" "></div>
-              <div class="field"><label for="s-phone">Phone</label><input class="input" id="s-phone" name="phone" inputmode="tel" placeholder=" "></div>
-              <div class="field span-2"><label for="s-email">Email</label><input class="input" id="s-email" name="email" type="email" placeholder=" "></div>
-              <div class="field span-2"><label for="s-address">Address</label><input class="input" id="s-address" name="address" placeholder=" "></div>
-              <div class="field span-2"><label for="s-notes">Notes</label><textarea class="textarea" id="s-notes" name="notes" rows="2" placeholder=" "></textarea></div>
+              <div class="field"><label for="s-contact">{{t "common.contact"}}</label><input class="input" id="s-contact" name="contact" placeholder=" "></div>
+              <div class="field"><label for="s-phone">{{t "common.phone"}}</label><input class="input" id="s-phone" name="phone" inputmode="tel" placeholder=" "></div>
+              <div class="field span-2"><label for="s-email">{{t "common.email"}}</label><input class="input" id="s-email" name="email" type="email" placeholder=" "></div>
+              <div class="field span-2"><label for="s-address">{{t "common.address"}}</label><input class="input" id="s-address" name="address" placeholder=" "></div>
+              <div class="field span-2"><label for="s-notes">{{t "common.notes"}}</label><textarea class="textarea" id="s-notes" name="notes" rows="2" placeholder=" "></textarea></div>
             </div>
-            <label class="check"><input type="checkbox" name="is_active" value="1" checked> Active</label>
-            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add supplier</button>
+            <label class="check"><input type="checkbox" name="is_active" value="1" checked> {{t "common.active"}}</label>
+            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} {{t "suppliers.add_supplier"}}</button>
           </form>
         </div>
       </div>
@@ -55,7 +55,7 @@
   {{if .Suppliers}}
     <div class="tablewrap">
       <table class="table">
-        <thead><tr><th>Supplier</th><th>Contact</th><th class="num">Products</th><th class="shrink"></th></tr></thead>
+        <thead><tr><th>{{t "common.supplier"}}</th><th>{{t "common.contact"}}</th><th class="num">{{t "common.products"}}</th><th class="shrink"></th></tr></thead>
         <tbody>
           {{range .Suppliers}}
             <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
@@ -72,7 +72,7 @@
               </td>
               <td class="shrink">
                 <div class="table__actions">
-                  <a class="btn btn--sm" href="/purchasing?supplier={{.ID}}" preload>Order</a>
+                  <a class="btn btn--sm" href="/purchasing?supplier={{.ID}}" preload>{{t "common.order"}}</a>
                   <button class="btn btn--sm btn--icon btn--danger"
                           data-confirm="Delete {{.Name}}?"
                           hx-post="/suppliers/{{.ID}}/delete"
@@ -87,7 +87,7 @@
       </table>
     </div>
   {{else}}
-    {{template "empty" dict "Icon" "🚚" "Title" "No suppliers yet" "Body" "Add the wholesalers you buy from to raise purchase orders."}}
+    {{template "empty" dict "Icon" "🚚" "Title" (t "suppliers.no_suppliers_yet") "Body" (t "suppliers.add_the_wholesalers_you_buy_from_to_raise")}}
   {{end}}
 </div>
 {{end}}

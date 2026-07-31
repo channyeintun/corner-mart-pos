@@ -1,6 +1,6 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Reports">
+  <div class="page" data-page-title="{{t "common.reports"}}">
     {{template "report_body" .}}
   </div>
 </div>
@@ -11,12 +11,12 @@
 
   <div class="page__head">
     <div>
-      <h2>Reports</h2>
+      <h2>{{t "common.reports"}}</h2>
       <p>{{.RangeLabel}}</p>
     </div>
     <span class="spacer"></span>
     <a class="btn" href="/reports/export?report={{.Report}}&period={{.Period}}" download>
-      {{template "icon" "download"}} Export CSV
+      {{template "icon" "download"}} {{t "reports.export_csv"}}
     </a>
   </div>
 
@@ -40,7 +40,7 @@
                     hx-get="/reports/data?report={{$.Report}}&period={{$p}}"
                     hx-target="#report-body" hx-select="#report-body" hx-swap="outerHTML show:none"
                     hx-push-url="/reports?report={{$.Report}}&period={{$p}}">
-              {{if eq $p "today"}}Today{{else if eq $p "yesterday"}}Yesterday{{else if eq $p "7d"}}7 days{{else if eq $p "30d"}}30 days{{else if eq $p "month"}}Month{{else}}All{{end}}
+              {{if eq $p "today"}}{{t "common.today"}}{{else if eq $p "yesterday"}}{{t "common.yesterday"}}{{else if eq $p "7d"}}{{t "common.7_days"}}{{else if eq $p "30d"}}{{t "common.30_days"}}{{else if eq $p "month"}}{{t "common.month"}}{{else}}{{t "common.all"}}{{end}}
             </button>
           {{end}}
         </div>
@@ -50,30 +50,30 @@
 
   <div class="grid grid--stats">
     <div class="stat" data-tone="money">
-      <span class="stat__label">Revenue</span>
+      <span class="stat__label">{{t "common.revenue"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Sales}}</span>
-      <span class="stat__meta">{{.Totals.Count}} sales · {{qty .Totals.Items}} items</span>
+      <span class="stat__meta">{{t "reports.n_sales_n_items" .Totals.Count (qty .Totals.Items)}}</span>
     </div>
     <div class="stat" data-tone="info">
-      <span class="stat__label">Gross profit</span>
+      <span class="stat__label">{{t "common.gross_profit"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Profit}}</span>
-      <span class="stat__meta">{{pct .Totals.MarginPct}} margin</span>
+      <span class="stat__meta">{{t "common.n_margin" (pct .Totals.MarginPct)}}</span>
     </div>
     <div class="stat">
-      <span class="stat__label">Average basket</span>
+      <span class="stat__label">{{t "common.average_basket"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.AvgBasket}}</span>
-      <span class="stat__meta">Tax {{.Settings.Currency}}{{money .Totals.Tax}}</span>
+      <span class="stat__meta">{{t "common.tax"}} {{.Settings.Currency}}{{money .Totals.Tax}}</span>
     </div>
     <div class="stat" data-tone="danger">
-      <span class="stat__label">Refunds</span>
+      <span class="stat__label">{{t "reports.refunds"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Refunds}}</span>
-      <span class="stat__meta">Net {{.Settings.Currency}}{{money .Totals.Net}}</span>
+      <span class="stat__meta">{{t "common.net"}} {{.Settings.Currency}}{{money .Totals.Net}}</span>
     </div>
   </div>
 
   {{if eq .Report "overview"}}
     <div class="card">
-      <div class="card__head"><h3>Revenue over time</h3></div>
+      <div class="card__head"><h3>{{t "reports.revenue_over_time"}}</h3></div>
       <div class="card__body">
         {{if .Series}}
           <div class="sparkbars" style="height: 9rem">
@@ -88,25 +88,25 @@
             <span>{{(index .Series (sub (len .Series) 1)).Label}}</span>
           </div>
         {{else}}
-          {{template "empty" dict "Icon" "📈" "Title" "No sales in this period"}}
+          {{template "empty" dict "Icon" "📈" "Title" (t "reports.no_sales_in_this_period")}}
         {{end}}
       </div>
     </div>
 
     <div class="grid grid--3">
-      {{template "rank_card" dict "Title" "Top products" "Rows" .Products "Settings" .Settings}}
-      {{template "rank_card" dict "Title" "By category" "Rows" .Categories "Settings" .Settings}}
-      {{template "rank_card" dict "Title" "By payment" "Rows" .Methods "Settings" .Settings}}
+      {{template "rank_card" dict "Title" (t "reports.top_products") "Rows" .Products "Settings" .Settings}}
+      {{template "rank_card" dict "Title" (t "reports.by_category") "Rows" .Categories "Settings" .Settings}}
+      {{template "rank_card" dict "Title" (t "reports.by_payment") "Rows" .Methods "Settings" .Settings}}
     </div>
 
   {{else if .Rows}}
     <div class="card">
-      <div class="card__head"><h3>{{.RowTitle}} breakdown</h3><span class="spacer"></span><span class="small muted">{{len .Rows}} rows</span></div>
+      <div class="card__head"><h3>{{t "reports.x_breakdown" .RowTitle}}</h3><span class="spacer"></span><span class="small muted">{{t "reports.n_rows" (len .Rows)}}</span></div>
       <div class="card__body card__body--flush">
         <div class="tablewrap">
           <table class="table">
             <thead>
-              <tr><th>{{.RowTitle}}</th><th class="num">Units</th><th class="num">Sales</th><th class="num">Revenue</th><th class="num">Cost</th><th class="num">Profit</th><th class="num">Margin</th><th class="num">Share</th></tr>
+              <tr><th>{{.RowTitle}}</th><th class="num">{{t "common.units"}}</th><th class="num">{{t "common.sales"}}</th><th class="num">{{t "common.revenue"}}</th><th class="num">{{t "common.cost"}}</th><th class="num">{{t "reports.profit"}}</th><th class="num">{{t "common.margin_2"}}</th><th class="num">{{t "reports.share"}}</th></tr>
             </thead>
             <tbody>
               {{range .Rows}}
@@ -134,12 +134,12 @@
 
   {{else if eq .Report "tax"}}
     <div class="card">
-      <div class="card__head"><h3>Tax collected</h3></div>
+      <div class="card__head"><h3>{{t "common.tax_collected"}}</h3></div>
       <div class="card__body card__body--flush">
         {{if .TaxRows}}
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>Rate</th><th class="num">Net</th><th class="num">Tax</th><th class="num">Gross</th><th class="num">Sales</th></tr></thead>
+              <thead><tr><th>{{t "common.rate"}}</th><th class="num">{{t "common.net"}}</th><th class="num">{{t "common.tax"}}</th><th class="num">{{t "reports.gross"}}</th><th class="num">{{t "common.sales"}}</th></tr></thead>
               <tbody>
                 {{range .TaxRows}}
                   <tr>
@@ -154,27 +154,27 @@
             </table>
           </div>
         {{else}}
-          {{template "empty" dict "Icon" "🧮" "Title" "No taxable sales in this period"}}
+          {{template "empty" dict "Icon" "🧮" "Title" (t "reports.no_taxable_sales_in_this_period")}}
         {{end}}
       </div>
     </div>
 
   {{else if eq .Report "inventory"}}
     <div class="grid grid--stats">
-      <div class="stat" data-tone="money"><span class="stat__label">Stock at cost</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtCost}}</span><span class="stat__meta">{{.Valuation.SKUs}} SKUs</span></div>
-      <div class="stat" data-tone="info"><span class="stat__label">Stock at retail</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtRetail}}</span><span class="stat__meta">{{qty .Valuation.Units}} units</span></div>
-      <div class="stat" data-tone="warn"><span class="stat__label">Low stock</span><span class="stat__value">{{.Valuation.LowStock}}</span></div>
-      <div class="stat" data-tone="danger"><span class="stat__label">Out of stock</span><span class="stat__value">{{.Valuation.OutOfStock}}</span></div>
+      <div class="stat" data-tone="money"><span class="stat__label">{{t "common.stock_at_cost"}}</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtCost}}</span><span class="stat__meta">{{.Valuation.SKUs}} {{t "common.skus"}}</span></div>
+      <div class="stat" data-tone="info"><span class="stat__label">{{t "reports.stock_at_retail"}}</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Valuation.AtRetail}}</span><span class="stat__meta">{{t "reports.n_units" (qty .Valuation.Units)}}</span></div>
+      <div class="stat" data-tone="warn"><span class="stat__label">{{t "common.low_stock"}}</span><span class="stat__value">{{.Valuation.LowStock}}</span></div>
+      <div class="stat" data-tone="danger"><span class="stat__label">{{t "common.out_of_stock"}}</span><span class="stat__value">{{.Valuation.OutOfStock}}</span></div>
     </div>
 
     <div class="grid grid--2">
       <div class="card">
-        <div class="card__head"><h3>Needs reordering</h3></div>
+        <div class="card__head"><h3>{{t "common.needs_reordering"}}</h3></div>
         <div class="card__body card__body--flush">
           {{if .LowStock}}
             <div class="tablewrap">
               <table class="table">
-                <thead><tr><th>Product</th><th>Supplier</th><th class="num">On hand</th><th class="num">Reorder at</th></tr></thead>
+                <thead><tr><th>{{t "common.product"}}</th><th>{{t "common.supplier"}}</th><th class="num">{{t "common.on_hand"}}</th><th class="num">{{t "common.reorder_at"}}</th></tr></thead>
                 <tbody>
                   {{range .LowStock}}
                     <tr>
@@ -187,17 +187,17 @@
                 </tbody>
               </table>
             </div>
-          {{else}}{{template "empty" dict "Icon" "✅" "Title" "Everything is stocked"}}{{end}}
+          {{else}}{{template "empty" dict "Icon" "✅" "Title" (t "reports.everything_is_stocked")}}{{end}}
         </div>
       </div>
 
       <div class="card">
-        <div class="card__head"><h3>Not sold in 30 days</h3></div>
+        <div class="card__head"><h3>{{t "reports.not_sold_in_30_days"}}</h3></div>
         <div class="card__body card__body--flush">
           {{if .DeadStock}}
             <div class="tablewrap">
               <table class="table">
-                <thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Tied-up cost</th></tr></thead>
+                <thead><tr><th>{{t "common.product"}}</th><th class="num">{{t "common.on_hand"}}</th><th class="num">{{t "reports.tied_up_cost"}}</th></tr></thead>
                 <tbody>
                   {{range .DeadStock}}
                     <tr>
@@ -209,7 +209,7 @@
                 </tbody>
               </table>
             </div>
-          {{else}}{{template "empty" dict "Icon" "🎉" "Title" "Everything is moving"}}{{end}}
+          {{else}}{{template "empty" dict "Icon" "🎉" "Title" (t "reports.everything_is_moving")}}{{end}}
         </div>
       </div>
     </div>
@@ -217,15 +217,15 @@
   {{else if eq .Report "waste"}}
     <div class="card">
       <div class="card__head">
-        <h3>Waste and write-offs</h3>
+        <h3>{{t "reports.waste_and_write_offs"}}</h3>
         <span class="spacer"></span>
-        <span class="badge" data-tone="out">{{.Settings.Currency}}{{money .WasteTotal}} · {{qty .WasteUnits}} units</span>
+        <span class="badge" data-tone="out">{{.Settings.Currency}}{{money .WasteTotal}} · {{t "reports.n_units" (qty .WasteUnits)}}</span>
       </div>
       <div class="card__body card__body--flush">
         {{if .WasteRows}}
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>Product</th><th class="num">Units</th><th class="num">Cost value</th></tr></thead>
+              <thead><tr><th>{{t "common.product"}}</th><th class="num">{{t "common.units"}}</th><th class="num">{{t "reports.cost_value"}}</th></tr></thead>
               <tbody>
                 {{range .WasteRows}}
                   <tr>
@@ -238,30 +238,30 @@
             </table>
           </div>
         {{else}}
-          {{template "empty" dict "Icon" "🌱" "Title" "No waste recorded" "Body" "Write-offs booked from Inventory show up here."}}
+          {{template "empty" dict "Icon" "🌱" "Title" (t "reports.no_waste_recorded") "Body" (t "reports.write_offs_booked_from_inventory_show_up")}}
         {{end}}
       </div>
     </div>
 
   {{else if eq .Report "shifts"}}
     <div class="card">
-      <div class="card__head"><h3>Shift reconciliation</h3></div>
+      <div class="card__head"><h3>{{t "reports.shift_reconciliation"}}</h3></div>
       <div class="card__body card__body--flush">
         {{if .Shifts}}
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>Cashier</th><th>Opened</th><th class="num">Sales</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Over / short</th></tr></thead>
+              <thead><tr><th>{{t "common.cashier"}}</th><th>{{t "common.opened"}}</th><th class="num">{{t "common.sales"}}</th><th class="num">{{t "common.expected"}}</th><th class="num">{{t "common.counted"}}</th><th class="num">{{t "common.over_short"}}</th></tr></thead>
               <tbody>
                 {{range .Shifts}}
                   <tr class="rowlink" onclick="window.location='/shifts/{{.ID}}'">
-                    <td><strong>{{.UserName}}</strong>{{if .IsOpen}} <span class="badge" data-tone="ok">Open</span>{{end}}</td>
+                    <td><strong>{{.UserName}}</strong>{{if .IsOpen}} <span class="badge" data-tone="ok">{{t "common.open"}}</span>{{end}}</td>
                     <td class="small muted nowrap">{{datetime .OpenedAt}}</td>
                     <td class="num">{{$.Settings.Currency}}{{money .SalesTotal}}</td>
                     <td class="num muted">{{$.Settings.Currency}}{{money .ExpectedCash}}</td>
                     <td class="num">{{if .IsOpen}}—{{else}}{{$.Settings.Currency}}{{money .CountedCash}}{{end}}</td>
                     <td class="num">
                       {{if .IsOpen}}—
-                      {{else if eq (cents .OverShort) 0}}<span class="badge" data-tone="ok">Balanced</span>
+                      {{else if eq (cents .OverShort) 0}}<span class="badge" data-tone="ok">{{t "common.balanced"}}</span>
                       {{else}}<span class="{{if gt (cents .OverShort) 0}}money--pos{{else}}money--neg{{end}}">{{signed .OverShort}}</span>{{end}}
                     </td>
                   </tr>
@@ -269,13 +269,13 @@
               </tbody>
             </table>
           </div>
-        {{else}}{{template "empty" dict "Icon" "💰" "Title" "No shifts recorded"}}{{end}}
+        {{else}}{{template "empty" dict "Icon" "💰" "Title" (t "reports.no_shifts_recorded")}}{{end}}
       </div>
     </div>
 
   {{else}}
     <div class="card"><div class="card__body">
-      {{template "empty" dict "Icon" "📊" "Title" "Nothing to show for this period" "Body" "Try a wider date range."}}
+      {{template "empty" dict "Icon" "📊" "Title" (t "reports.nothing_to_show_for_this_period") "Body" (t "reports.try_a_wider_date_range")}}
     </div></div>
   {{end}}
 </div>
@@ -300,7 +300,7 @@
         </div>
       {{end}}
     {{else}}
-      <p class="small faint">No data.</p>
+      <p class="small faint">{{t "reports.no_data"}}</p>
     {{end}}
   </div>
 </div>

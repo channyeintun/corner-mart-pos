@@ -42,7 +42,7 @@ func (s *Server) getLogin(w http.ResponseWriter, r *http.Request) {
 
 	settings, _ := s.store.Settings(r.Context())
 	data := map[string]any{
-		"Title":    "Sign in",
+		"Title":    s.tr(r).T("common.sign_in"),
 		"Settings": settings,
 		"CSRF":     csrfToken(r),
 		"Staff":    withPIN,
@@ -145,7 +145,7 @@ func (s *Server) loginError(w http.ResponseWriter, r *http.Request, message stri
 			withPIN = append(withPIN, u)
 		}
 	}
-	data["Title"] = "Sign in"
+	data["Title"] = s.tr(r).T("common.sign_in")
 	data["Staff"] = withPIN
 	data["Next"] = formString(r, "next")
 	w.WriteHeader(http.StatusUnauthorized)

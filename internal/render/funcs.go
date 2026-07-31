@@ -9,12 +9,21 @@ import (
 	"strings"
 	"time"
 
+	"github.com/channyeintun/pos/internal/i18n"
 	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
 )
 
-func funcs() template.FuncMap {
+// funcs builds the function map for one locale. The catalogue is baked into
+// the `t` closure rather than passed at call time, which is why the renderer
+// compiles a separate template set per locale: templates can then write
+// {{t "some.key"}} anywhere, including inside a range where `.` has moved and
+// a data-carried translator would need $ to reach.
+func funcs(cat *i18n.Catalogue) template.FuncMap {
 	return template.FuncMap{
+		"t":      cat.T,
+		"locale": func() string { return string(cat.Locale()) },
+
 		"money":     formatMoney,
 		"moneyRaw":  func(a money.Amount) string { return a.Plain() },
 		"cents":     func(a money.Amount) int64 { return int64(a) },
@@ -22,13 +31,13 @@ func funcs() template.FuncMap {
 		"qty":       formatQty,
 		"pct":       formatPct,
 		"rate":      money.FormatRate,
-		"date":      func(t time.Time) string { return t.Local().Format("2 Jan 2006") },
-		"dateShort": func(t time.Time) string { return t.Local().Format("2 Jan") },
+		"date":      func(t time.Time) string { return localDate(cat, t, "2 Jan 2006") },
+		"dateShort": func(t time.Time) string { return localDate(cat, t, "2 Jan") },
 		"dateISO":   func(t time.Time) string { return t.Local().Format("2006-01-02") },
-		"timeOnly":  func(t time.Time) string { return t.Local().Format("3:04 PM") },
-		"datetime":  func(t time.Time) string { return t.Local().Format("2 Jan 2006, 3:04 PM") },
-		"ago":       humanAgo,
-		"dur":       humanDuration,
+		"timeOnly":  func(t time.Time) string { return localDate(cat, t, "3:04 PM") },
+		"datetime":  func(t time.Time) string { return localDate(cat, t, "2 Jan 2006, 3:04 PM") },
+		"ago":       func(t time.Time) string { return humanAgo(cat, t) },
+		"dur":       func(d time.Duration) string { return humanDuration(cat, d) },
 		"ptrTime":   func(t *time.Time) time.Time { return derefTime(t) },
 		"zeroTime":  func(t time.Time) bool { return t.IsZero() },
 
@@ -125,32 +134,55 @@ func formatPct(v float64) string {
 	return strconv.FormatFloat(v, 'f', 1, 64) + "%"
 }
 
-func humanAgo(t time.Time) string {
+// localDate formats a time and then swaps the English names Go's formatter
+// hardcodes for the ones in the catalogue. Substituting after the fact — rather
+// than assembling the string from parts — keeps every caller's layout string
+// working unchanged, and the replacements are unambiguous because a localised
+// month name never contains a Latin month abbreviation or AM/PM.
+func localDate(cat *i18n.Catalogue, t time.Time, layout string) string {
+	t = t.Local()
+	out := t.Format(layout)
+	if cat.Locale() == i18n.EN {
+		return out
+	}
+	if mon := t.Format("Jan"); strings.Contains(out, mon) {
+		out = strings.Replace(out, mon, cat.T("month.short."+strings.ToLower(mon)), 1)
+	}
+	for _, half := range []string{"AM", "PM"} {
+		if strings.Contains(out, half) {
+			out = strings.Replace(out, half, cat.T("time."+strings.ToLower(half)), 1)
+			break
+		}
+	}
+	return out
+}
+
+func humanAgo(cat *i18n.Catalogue, t time.Time) string {
 	d := time.Since(t)
 	switch {
 	case d < time.Minute:
-		return "just now"
+		return cat.T("ago.just_now")
 	case d < time.Hour:
-		return strconv.Itoa(int(d.Minutes())) + "m ago"
+		return cat.T("ago.minutes", int(d.Minutes()))
 	case d < 24*time.Hour:
-		return strconv.Itoa(int(d.Hours())) + "h ago"
+		return cat.T("ago.hours", int(d.Hours()))
 	case d < 7*24*time.Hour:
-		return strconv.Itoa(int(d.Hours()/24)) + "d ago"
+		return cat.T("ago.days", int(d.Hours()/24))
 	default:
-		return t.Local().Format("2 Jan")
+		return localDate(cat, t, "2 Jan")
 	}
 }
 
-func humanDuration(d time.Duration) string {
+func humanDuration(cat *i18n.Catalogue, d time.Duration) string {
 	if d < time.Minute {
-		return "under a minute"
+		return cat.T("duration.under_a_minute")
 	}
 	h := int(d.Hours())
 	m := int(d.Minutes()) % 60
 	if h == 0 {
-		return strconv.Itoa(m) + "m"
+		return cat.T("duration.minutes", m)
 	}
-	return strconv.Itoa(h) + "h " + strconv.Itoa(m) + "m"
+	return cat.T("duration.hours_minutes", h, m)
 }
 
 func derefTime(t *time.Time) time.Time {

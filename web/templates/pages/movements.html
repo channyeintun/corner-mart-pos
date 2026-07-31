@@ -1,13 +1,13 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Stock movements">
+  <div class="page" data-page-title="{{t "common.stock_movements"}}">
     <div class="page__head">
       <div>
-        <h2>Stock movement ledger</h2>
-        <p>Every unit that entered or left the shop, and why.</p>
+        <h2>{{t "movements.stock_movement_ledger"}}</h2>
+        <p>{{t "movements.every_unit_that_entered_or_left_the_shop"}}</p>
       </div>
       <span class="spacer"></span>
-      <a class="btn" href="/inventory" preload>{{template "icon" "arrow-left"}} Inventory</a>
+      <a class="btn" href="/inventory" preload>{{template "icon" "arrow-left"}} {{t "common.inventory"}}</a>
     </div>
 
     <form class="card"
@@ -20,16 +20,16 @@
       <div class="card__body">
         <div class="toolbar">
           <select class="select" name="kind" style="width: 12rem">
-            <option value="">All movement types</option>
+            <option value="">{{t "movements.all_movement_types"}}</option>
             {{range $k := list "sale" "refund" "receive" "adjust" "waste" "count" "void"}}
               <option value="{{$k}}" {{if eq $.Kind $k}}selected{{end}}>{{title $k}}</option>
             {{end}}
           </select>
-          <div class="field"><label class="tiny" for="m-from">From</label><input class="input" id="m-from" type="date" name="from" value="{{.URLQuery.Get "from"}}" placeholder=" "></div>
-          <div class="field"><label class="tiny" for="m-to">To</label><input class="input" id="m-to" type="date" name="to" value="{{.URLQuery.Get "to"}}" placeholder=" "></div>
+          <div class="field"><label class="tiny" for="m-from">{{t "movements.from"}}</label><input class="input" id="m-from" type="date" name="from" value="{{.URLQuery.Get "from"}}" placeholder=" "></div>
+          <div class="field"><label class="tiny" for="m-to">{{t "movements.to"}}</label><input class="input" id="m-to" type="date" name="to" value="{{.URLQuery.Get "to"}}" placeholder=" "></div>
           {{if .URLQuery.Get "product"}}<input type="hidden" name="product" value="{{.URLQuery.Get "product"}}">{{end}}
           <span class="spacer"></span>
-          <a class="btn btn--ghost btn--sm" href="/inventory/movements">Reset</a>
+          <a class="btn btn--ghost btn--sm" href="/inventory/movements">{{t "movements.reset"}}</a>
         </div>
       </div>
     </form>
@@ -49,7 +49,7 @@
     <div class="tablewrap">
       <table class="table">
         <thead>
-          <tr><th>When</th><th>Product</th><th>Type</th><th class="num">Change</th><th class="num">Balance</th><th class="num">Value</th><th>Reference</th><th>By</th></tr>
+          <tr><th>{{t "common.when"}}</th><th>{{t "common.product"}}</th><th>{{t "common.type"}}</th><th class="num">{{t "common.change"}}</th><th class="num">{{t "common.balance"}}</th><th class="num">{{t "common.value"}}</th><th>{{t "common.reference"}}</th><th>{{t "movements.by"}}</th></tr>
         </thead>
         <tbody>
           {{range .Movements}}
@@ -71,7 +71,7 @@
       </table>
     </div>
   {{else}}
-    {{template "empty" dict "Icon" "📋" "Title" "No movements in this window" "Body" "Widen the dates or clear the type filter."}}
+    {{template "empty" dict "Icon" "📋" "Title" (t "movements.no_movements_in_this_window") "Body" (t "movements.widen_the_dates_or_clear_the_type_filter")}}
   {{end}}
 </div>
 {{end}}

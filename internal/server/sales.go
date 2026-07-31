@@ -72,7 +72,7 @@ func (s *Server) getSales(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Sales"
+	data["Title"] = s.tr(r).T("common.sales")
 	data["Nav"] = "sales"
 	s.renderPage(w, r, "sales", data)
 }
@@ -108,7 +108,7 @@ func (s *Server) getReceipt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := map[string]any{
-		"Title":     "Receipt " + sale.ReceiptNo,
+		"Title":     s.tr(r).T("title.receipt", sale.ReceiptNo),
 		"Sale":      sale,
 		"Settings":  settings,
 		"User":      currentUser(r),
@@ -138,7 +138,7 @@ func (s *Server) postVoidSale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(r.Context(), user.ID, "sale voided", "sale", saleID, sale.ReceiptNo+": "+formString(r, "reason"))
-	s.toast(w, "success", sale.ReceiptNo+" voided and stock returned")
+	s.toast(w, "success", s.tr(r).T("toast.sale_voided", sale.ReceiptNo))
 	s.closeModal(w)
 
 	data, err := s.salesData(r)
@@ -197,7 +197,7 @@ func (s *Server) postRefund(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(r.Context(), user.ID, "refund", "sale", saleID,
 		refund.ReceiptNo+" refunded "+refund.Total.String())
-	s.toast(w, "success", "Refunded "+refund.Total.String()+" on "+refund.ReceiptNo)
+	s.toast(w, "success", s.tr(r).T("toast.refunded", refund.Total.String(), refund.ReceiptNo))
 	s.closeModal(w)
 
 	data, err := s.salesData(r)
@@ -217,7 +217,7 @@ func (s *Server) getShifts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := map[string]any{
-		"Title":  "Shifts",
+		"Title":  s.tr(r).T("shifts.shifts"),
 		"Nav":    "shifts",
 		"Shifts": shifts,
 	}
@@ -281,7 +281,7 @@ func (s *Server) postOpenShift(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(r.Context(), user.ID, "shift opened", "shift", shift.ID,
 		"float "+shift.OpeningFloat.String())
-	s.toast(w, "success", "Shift open — float "+shift.OpeningFloat.String())
+	s.toast(w, "success", s.tr(r).T("toast.shift_open", shift.OpeningFloat.String()))
 	s.closeModal(w)
 	w.Header().Set("HX-Redirect", "/shifts")
 	w.WriteHeader(http.StatusOK)
@@ -304,7 +304,7 @@ func (s *Server) getShift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderPage(w, r, "shift_detail", map[string]any{
-		"Title":     "Shift " + shift.UserName,
+		"Title":     s.tr(r).T("title.shift", shift.UserName),
 		"Nav":       "shifts",
 		"Shift":     shift,
 		"Movements": movements,
@@ -328,11 +328,11 @@ func (s *Server) postCloseShift(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case shift.OverShort == 0:
-		s.toast(w, "success", "Shift closed and the drawer balanced exactly")
+		s.toast(w, "success", s.tr(r).T("toast.shift_closed_balanced"))
 	case shift.OverShort > 0:
-		s.toast(w, "info", "Shift closed — drawer over by "+shift.OverShort.String())
+		s.toast(w, "info", s.tr(r).T("toast.shift_closed_over", shift.OverShort.String()))
 	default:
-		s.toast(w, "info", "Shift closed — drawer short by "+shift.OverShort.Abs().String())
+		s.toast(w, "info", s.tr(r).T("toast.shift_closed_short", shift.OverShort.Abs().String()))
 	}
 	s.closeModal(w)
 	w.Header().Set("HX-Redirect", "/shifts/"+r.PathValue("id"))
@@ -353,7 +353,7 @@ func (s *Server) postCashMovement(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	label := map[string]string{"in": "Cash in", "out": "Cash out", "drop": "Safe drop"}[kind]
-	s.toast(w, "success", label+" "+amount.String()+" recorded")
+	s.toast(w, "success", s.tr(r).T("toast.cash_movement_recorded", label, amount.String()))
 	s.closeModal(w)
 
 	shift, err := s.store.Shift(r.Context(), shiftID)

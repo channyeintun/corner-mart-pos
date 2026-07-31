@@ -1,36 +1,36 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Sales">
+  <div class="page" data-page-title="{{t "common.sales"}}">
     <div class="page__head">
       <div>
-        <h2>Sales</h2>
-        <p>{{.RangeLabel}} · {{.Total}} transactions</p>
+        <h2>{{t "common.sales"}}</h2>
+        <p>{{.RangeLabel}} · {{t "sales.n_transactions" .Total}}</p>
       </div>
       <span class="spacer"></span>
-      <a class="btn" href="/reports" preload>{{template "icon" "chart"}} Reports</a>
-      <a class="btn btn--primary" href="/register" preload>{{template "icon" "scan"}} Register</a>
+      <a class="btn" href="/reports" preload>{{template "icon" "chart"}} {{t "common.reports"}}</a>
+      <a class="btn btn--primary" href="/register" preload>{{template "icon" "scan"}} {{t "common.register"}}</a>
     </div>
 
     <div class="grid grid--stats">
       <div class="stat" data-tone="money">
-        <span class="stat__label">Taken</span>
+        <span class="stat__label">{{t "sales.taken"}}</span>
         <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Sales}}</span>
-        <span class="stat__meta">{{.Totals.Count}} sales · avg {{.Settings.Currency}}{{money .Totals.AvgBasket}}</span>
+        <span class="stat__meta">{{t "sales.n_sales_avg" .Totals.Count (printf "%s%s" .Settings.Currency (money .Totals.AvgBasket))}}</span>
       </div>
       <div class="stat" data-tone="danger">
-        <span class="stat__label">Refunded</span>
+        <span class="stat__label">{{t "common.refunded"}}</span>
         <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Refunds}}</span>
-        <span class="stat__meta">Net {{.Settings.Currency}}{{money .Totals.Net}}</span>
+        <span class="stat__meta">{{t "common.net"}} {{.Settings.Currency}}{{money .Totals.Net}}</span>
       </div>
       <div class="stat" data-tone="info">
-        <span class="stat__label">Gross profit</span>
+        <span class="stat__label">{{t "common.gross_profit"}}</span>
         <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Profit}}</span>
-        <span class="stat__meta">{{pct .Totals.MarginPct}} margin</span>
+        <span class="stat__meta">{{t "common.n_margin" (pct .Totals.MarginPct)}}</span>
       </div>
       <div class="stat">
-        <span class="stat__label">Tax collected</span>
+        <span class="stat__label">{{t "common.tax_collected"}}</span>
         <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Totals.Tax}}</span>
-        <span class="stat__meta">Discounts {{.Settings.Currency}}{{money .Totals.Discount}}</span>
+        <span class="stat__meta">{{t "sales.discounts"}} {{.Settings.Currency}}{{money .Totals.Discount}}</span>
       </div>
     </div>
 
@@ -46,24 +46,24 @@
         <div class="toolbar">
           <div class="searchbox grow">
             {{template "icon" "search"}}
-            <input type="search" class="input" name="q" value="{{.Filter.Search}}" placeholder="Receipt number, product, or customer" autocomplete="off">
+            <input type="search" class="input" name="q" value="{{.Filter.Search}}" placeholder="{{t "sales.receipt_number_product_or_customer"}}" autocomplete="off">
           </div>
           <select class="select" name="period" style="width: 10rem">
             {{range $p := list "today" "yesterday" "7d" "30d" "month" "all"}}
               <option value="{{$p}}" {{if eq $.Period $p}}selected{{end}}>
-                {{if eq $p "today"}}Today{{else if eq $p "yesterday"}}Yesterday{{else if eq $p "7d"}}Last 7 days{{else if eq $p "30d"}}Last 30 days{{else if eq $p "month"}}This month{{else}}All time{{end}}
+                {{if eq $p "today"}}{{t "common.today"}}{{else if eq $p "yesterday"}}{{t "common.yesterday"}}{{else if eq $p "7d"}}{{t "sales.last_7_days"}}{{else if eq $p "30d"}}{{t "sales.last_30_days"}}{{else if eq $p "month"}}{{t "common.this_month"}}{{else}}{{t "common.all_time"}}{{end}}
               </option>
             {{end}}
           </select>
           <select class="select" name="status" style="width: 10rem">
-            <option value="">Any status</option>
-            <option value="completed" {{if eq .StatusValue "completed"}}selected{{end}}>Completed</option>
-            <option value="partial_refund" {{if eq .StatusValue "partial_refund"}}selected{{end}}>Part refunded</option>
-            <option value="refunded" {{if eq .StatusValue "refunded"}}selected{{end}}>Refunded</option>
-            <option value="voided" {{if eq .StatusValue "voided"}}selected{{end}}>Voided</option>
+            <option value="">{{t "sales.any_status"}}</option>
+            <option value="completed" {{if eq .StatusValue "completed"}}selected{{end}}>{{t "common.completed"}}</option>
+            <option value="partial_refund" {{if eq .StatusValue "partial_refund"}}selected{{end}}>{{t "sales.part_refunded"}}</option>
+            <option value="refunded" {{if eq .StatusValue "refunded"}}selected{{end}}>{{t "common.refunded"}}</option>
+            <option value="voided" {{if eq .StatusValue "voided"}}selected{{end}}>{{t "common.voided"}}</option>
           </select>
           <select class="select" name="user" style="width: 10rem">
-            <option value="">Any cashier</option>
+            <option value="">{{t "sales.any_cashier"}}</option>
             {{range .Staff}}<option value="{{.ID}}" {{if eq $.Filter.UserID .ID}}selected{{end}}>{{.Name}}</option>{{end}}
           </select>
         </div>
@@ -82,7 +82,7 @@
       <div class="tablewrap">
         <table class="table">
           <thead>
-            <tr><th>Receipt</th><th>When</th><th>Cashier</th><th>Status</th><th class="num">Total</th><th class="shrink"></th></tr>
+            <tr><th>{{t "common.receipt"}}</th><th>{{t "common.when"}}</th><th>{{t "common.cashier"}}</th><th>{{t "common.status"}}</th><th class="num">{{t "common.total"}}</th><th class="shrink"></th></tr>
           </thead>
           <tbody>
             {{range .Sales}}
@@ -95,11 +95,11 @@
                 <td class="shrink">
                   <div class="table__actions">
                     <a class="btn btn--sm btn--icon" href="/sales/{{.ID}}/receipt" target="_blank" rel="noopener"
-                       title="Receipt" onclick="event.stopPropagation()">{{template "icon" "print"}}</a>
+                       title="{{t "common.receipt"}}" onclick="event.stopPropagation()">{{template "icon" "print"}}</a>
                     {{if .IsRefundable}}
-                      <button class="btn btn--sm" title="Refund"
+                      <button class="btn btn--sm" title="{{t "sales.refund"}}"
                               onclick="event.stopPropagation()"
-                              hx-get="/sales/{{.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">Refund</button>
+                              hx-get="/sales/{{.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">{{t "sales.refund"}}</button>
                     {{end}}
                   </div>
                 </td>
@@ -109,13 +109,11 @@
         </table>
       </div>
     {{else}}
-      {{template "empty" dict "Icon" "🧾" "Title" "No sales in this window" "Body" "Change the period or clear the filters."}}
+      {{template "empty" dict "Icon" "🧾" "Title" (t "sales.no_sales_in_this_window") "Body" (t "sales.change_the_period_or_clear_the_filters")}}
     {{end}}
   </div>
 
-  {{template "pager" dict "Page" .Page "Pages" .Pages "Total" .Total "HasPrev" .HasPrev "HasNext" .HasNext
-      "Noun" "sales" "Endpoint" "/sales/rows" "PageURL" "/sales"
-      "Target" "#sale-results" "QueryString" .BaseQuery}}
+  {{template "pager" dict "Page" .Page "Pages" .Pages "Total" .Total "HasPrev" .HasPrev "HasNext" .HasNext "Noun" (t "sales.sales") "Endpoint" "/sales/rows" "PageURL" "/sales" "Target" "#sale-results" "QueryString" .BaseQuery}}
 </div>
 {{end}}
 
@@ -130,16 +128,16 @@
     </div>
 
     {{if .Sale.VoidReason}}
-      <p class="small mt-3" style="color: var(--danger)">Voided: {{.Sale.VoidReason}}</p>
+      <p class="small mt-3" style="color: var(--danger)">{{t "sales.voided"}} {{.Sale.VoidReason}}</p>
     {{end}}
 
     <div class="tablewrap mt-3">
       <table class="table">
-        <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Total</th></tr></thead>
+        <thead><tr><th>{{t "sales.item"}}</th><th class="num">{{t "sales.qty"}}</th><th class="num">{{t "common.unit"}}</th><th class="num">{{t "common.total"}}</th></tr></thead>
         <tbody>
           {{range .Sale.Items}}
             <tr>
-              <td>{{.Name}}<div class="tiny faint">{{.SKU}}{{if .RefundedQty}} · {{qty .RefundedQty}} refunded{{end}}</div></td>
+              <td>{{.Name}}<div class="tiny faint">{{.SKU}}{{if .RefundedQty}} · {{t "sales.n_refunded" (qty .RefundedQty)}}{{end}}</div></td>
               <td class="num">{{qty .Qty}}</td>
               <td class="num muted">{{$.Settings.Currency}}{{money .UnitPrice}}</td>
               <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
@@ -150,19 +148,19 @@
     </div>
 
     <div class="col col--tight mt-3" style="max-width: 20rem; margin-left: auto">
-      <div class="sumline"><span>Subtotal</span><span class="num">{{.Settings.Currency}}{{money .Sale.Subtotal}}</span></div>
-      {{if .Sale.Discount}}<div class="sumline sumline--discount"><span>Discount</span><span class="num">−{{.Settings.Currency}}{{money .Sale.Discount}}</span></div>{{end}}
-      <div class="sumline"><span>Tax</span><span class="num">{{.Settings.Currency}}{{money .Sale.Tax}}</span></div>
-      <div class="sumline sumline--total"><span>Total</span><span class="num">{{.Settings.Currency}}{{money .Sale.Total}}</span></div>
+      <div class="sumline"><span>{{t "common.subtotal"}}</span><span class="num">{{.Settings.Currency}}{{money .Sale.Subtotal}}</span></div>
+      {{if .Sale.Discount}}<div class="sumline sumline--discount"><span>{{t "common.discount"}}</span><span class="num">−{{.Settings.Currency}}{{money .Sale.Discount}}</span></div>{{end}}
+      <div class="sumline"><span>{{t "common.tax"}}</span><span class="num">{{.Settings.Currency}}{{money .Sale.Tax}}</span></div>
+      <div class="sumline sumline--total"><span>{{t "common.total"}}</span><span class="num">{{.Settings.Currency}}{{money .Sale.Total}}</span></div>
       {{range .Sale.Payments}}
         <div class="sumline"><span>{{title .Method}}</span><span class="num">{{$.Settings.Currency}}{{money .Amount}}</span></div>
       {{end}}
-      {{if .Sale.Change}}<div class="sumline"><span>Change</span><span class="num">{{.Settings.Currency}}{{money .Sale.Change}}</span></div>{{end}}
+      {{if .Sale.Change}}<div class="sumline"><span>{{t "common.change"}}</span><span class="num">{{.Settings.Currency}}{{money .Sale.Change}}</span></div>{{end}}
     </div>
   </div>
 
   <div class="modal__foot">
-    <a class="btn" href="/sales/{{.Sale.ID}}/receipt" target="_blank" rel="noopener">{{template "icon" "print"}} Receipt</a>
+    <a class="btn" href="/sales/{{.Sale.ID}}/receipt" target="_blank" rel="noopener">{{template "icon" "print"}} {{t "common.receipt"}}</a>
     <span class="spacer"></span>
     {{if and .User.IsManager (eq .Sale.Status "completed")}}
       <button class="btn btn--danger"
@@ -170,28 +168,28 @@
               hx-post="/sales/{{.Sale.ID}}/void"
               hx-vals='{"reason": "Voided by manager"}'
               hx-include="#sale-filters"
-              hx-target="#sale-results" hx-select="#sale-results" hx-swap="outerHTML show:none">Void sale</button>
+              hx-target="#sale-results" hx-select="#sale-results" hx-swap="outerHTML show:none">{{t "sales.void_sale"}}</button>
     {{end}}
     {{if .Sale.IsRefundable}}
       <button class="btn btn--primary"
-              hx-get="/sales/{{.Sale.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">Refund items</button>
+              hx-get="/sales/{{.Sale.ID}}/refund" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">{{t "sales.refund_items"}}</button>
     {{end}}
   </div>
 {{template "modal_close"}}
 {{end}}
 
 {{define "refund_modal"}}
-{{template "modal_open" dict "Title" "Refund" "Subtitle" .Sale.ReceiptNo "Size" "modal--md"}}
+{{template "modal_open" dict "Title" (t "sales.refund") "Subtitle" .Sale.ReceiptNo "Size" "modal--md"}}
   <form hx-post="/sales/{{.Sale.ID}}/refund"
         hx-include="#sale-filters"
         hx-target="#sale-results" hx-select="#sale-results" hx-swap="outerHTML show:none">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <div class="modal__body">
-      <p class="small muted">Choose how many of each item is coming back. Quantities already refunded are excluded.</p>
+      <p class="small muted">{{t "sales.choose_how_many_of_each_item_is_coming"}}</p>
 
       <div class="tablewrap mt-3">
         <table class="table">
-          <thead><tr><th>Item</th><th class="num">Sold</th><th class="num">Refundable</th><th class="num">Refund qty</th></tr></thead>
+          <thead><tr><th>{{t "sales.item"}}</th><th class="num">{{t "sales.sold"}}</th><th class="num">{{t "sales.refundable"}}</th><th class="num">{{t "sales.refund_qty"}}</th></tr></thead>
           <tbody>
             {{range .Sale.Items}}
               <tr>
@@ -214,22 +212,22 @@
 
       <div class="formgrid mt-4">
         <div class="field">
-          <label for="r-method">Refund to</label>
+          <label for="r-method">{{t "sales.refund_to"}}</label>
           <select class="select" id="r-method" name="method">
             {{range .Methods}}<option value="{{.Code}}">{{.Name}}</option>{{end}}
           </select>
         </div>
         <div class="field span-2">
-          <label for="r-reason">Reason</label>
-          <input class="input" id="r-reason" name="reason" placeholder="e.g. wrong item, faulty, changed mind">
+          <label for="r-reason">{{t "common.reason"}}</label>
+          <input class="input" id="r-reason" name="reason" placeholder="{{t "sales.eg_wrong_item_faulty_changed_mind"}}">
         </div>
       </div>
-      <label class="check mt-3"><input type="checkbox" name="restock" value="1" checked> Put the items back into stock</label>
+      <label class="check mt-3"><input type="checkbox" name="restock" value="1" checked> {{t "sales.put_the_items_back_into_stock"}}</label>
     </div>
     <div class="modal__foot">
-      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <button type="button" class="btn" data-close-modal>{{t "common.cancel"}}</button>
       <span class="spacer"></span>
-      <button type="submit" class="btn btn--primary">Process refund</button>
+      <button type="submit" class="btn btn--primary">{{t "sales.process_refund"}}</button>
     </div>
   </form>
 {{template "modal_close"}}

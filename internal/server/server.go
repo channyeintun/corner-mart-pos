@@ -212,6 +212,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /settings/payment", s.manager(s.postPaymentMethod))
 	s.mux.HandleFunc("POST /settings/payment/{id}/delete", s.manager(s.postDeletePaymentMethod))
 	s.mux.HandleFunc("POST /settings/seed", s.admin(s.postSeedDemo))
+	s.mux.HandleFunc("POST /language/{locale}", s.protect(s.postLanguage))
 
 	s.mux.HandleFunc("GET /staff", s.admin(s.getStaff))
 	s.mux.HandleFunc("POST /staff", s.admin(s.postStaff))

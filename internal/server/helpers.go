@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/channyeintun/pos/internal/i18n"
 	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
 	"github.com/channyeintun/pos/internal/store"
@@ -17,6 +18,21 @@ import (
 
 // isHTMX reports whether htmx issued this request.
 func isHTMX(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
+
+// localeFor resolves the language for a request.
+func localeFor(r *http.Request, settings store.Settings) i18n.Locale {
+	return i18n.Resolve(r, settings.Language)
+}
+
+// tr returns the message catalogue for a request, for handler-side text —
+// flashes, toasts, and error messages that never pass through a template.
+func (s *Server) tr(r *http.Request) *i18n.Catalogue {
+	settings, err := s.store.Settings(r.Context())
+	if err != nil {
+		s.log.Error("load settings for locale", "error", err)
+	}
+	return i18n.For(localeFor(r, settings))
+}
 
 // view assembles the data every template expects, merged with page data.
 //
@@ -33,6 +49,11 @@ func (s *Server) view(r *http.Request, data map[string]any) map[string]any {
 	}
 	data["User"] = user
 	data["Settings"] = settings
+	// The renderer reads Locale off this map to pick a template set, so setting
+	// it here — the one place every page and fragment passes through — is what
+	// keeps a response from rendering half in one language and half in another.
+	data["Locale"] = localeFor(r, settings)
+	data["Languages"] = i18n.Languages()
 	data["CSRF"] = csrfToken(r)
 	data["Now"] = time.Now()
 	data["Path"] = r.URL.Path
@@ -189,7 +210,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	w.WriteHeader(status)
 	s.renderPage(w, r, "error", map[string]any{
-		"Title": "Something went wrong", "Code": status, "Message": message,
+		"Title": s.tr(r).T("error.something_went_wrong"), "Code": status, "Message": message,
 	})
 }
 

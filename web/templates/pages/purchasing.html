@@ -1,28 +1,28 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Purchasing">
+  <div class="page" data-page-title="{{t "common.purchasing"}}">
     <div class="page__head">
       <div>
-        <h2>Purchasing</h2>
-        <p>Raise orders with your wholesalers and book the delivery straight into stock.</p>
+        <h2>{{t "common.purchasing"}}</h2>
+        <p>{{t "purchasing.raise_orders_with_your_wholesalers_and"}}</p>
       </div>
       <span class="spacer"></span>
       <button class="btn btn--primary" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
-        {{template "icon" "plus"}} New purchase order
+        {{template "icon" "plus"}} {{t "purchasing.new_purchase_order"}}
       </button>
     </div>
 
     {{if .LowStock}}
       <div class="card">
         <div class="card__head">
-          <h3>{{len .LowStock}} products need reordering</h3>
+          <h3>{{t "purchasing.n_products_need_reordering" (len .LowStock)}}</h3>
           <span class="spacer"></span>
-          <button class="btn btn--sm" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">Build an order</button>
+          <button class="btn btn--sm" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">{{t "purchasing.build_an_order"}}</button>
         </div>
         <div class="card__body card__body--flush">
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>Product</th><th>Supplier</th><th class="num">On hand</th><th class="num">Reorder at</th><th class="num">Suggested</th><th class="num">Est. cost</th></tr></thead>
+              <thead><tr><th>{{t "common.product"}}</th><th>{{t "common.supplier"}}</th><th class="num">{{t "common.on_hand"}}</th><th class="num">{{t "common.reorder_at"}}</th><th class="num">{{t "purchasing.suggested"}}</th><th class="num">{{t "purchasing.est_cost"}}</th></tr></thead>
               <tbody>
                 {{range .LowStock}}
                   <tr>
@@ -43,12 +43,12 @@
 
     <div class="card">
       <div class="card__head">
-        <h3>Purchase orders</h3>
+        <h3>{{t "purchasing.purchase_orders"}}</h3>
         <span class="spacer"></span>
         <div class="chiprow">
           {{range $s := list "" "open" "received" "cancelled"}}
             <a class="chip" data-active="{{eq $.Status $s}}" href="/purchasing{{if $s}}?status={{$s}}{{end}}" preload>
-              {{if eq $s ""}}All{{else}}{{title $s}}{{end}}
+              {{if eq $s ""}}{{t "common.all"}}{{else}}{{title $s}}{{end}}
             </a>
           {{end}}
         </div>
@@ -57,7 +57,7 @@
         {{if .Orders}}
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>Order</th><th>Supplier</th><th>Raised</th><th>Expected</th><th>Status</th><th class="num">Value</th><th class="shrink"></th></tr></thead>
+              <thead><tr><th>{{t "common.order"}}</th><th>{{t "common.supplier"}}</th><th>{{t "purchasing.raised"}}</th><th>{{t "common.expected"}}</th><th>{{t "common.status"}}</th><th class="num">{{t "common.value"}}</th><th class="shrink"></th></tr></thead>
               <tbody>
                 {{range .Orders}}
                   <tr>
@@ -67,14 +67,14 @@
                     <td class="small muted nowrap">{{if .ExpectedAt}}{{date (ptrTime .ExpectedAt)}}{{else}}—{{end}}</td>
                     <td>{{template "postatus" .}}</td>
                     <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
-                    <td class="shrink"><a class="btn btn--sm" href="/purchasing/{{.ID}}" preload>Open</a></td>
+                    <td class="shrink"><a class="btn btn--sm" href="/purchasing/{{.ID}}" preload>{{t "common.open"}}</a></td>
                   </tr>
                 {{end}}
               </tbody>
             </table>
           </div>
         {{else}}
-          {{template "empty" dict "Icon" "🚚" "Title" "No purchase orders yet" "Body" "Raise one and receiving the delivery will update stock and costs for you."}}
+          {{template "empty" dict "Icon" "🚚" "Title" (t "purchasing.no_purchase_orders_yet") "Body" (t "purchasing.raise_one_and_receiving_the_delivery_will")}}
         {{end}}
       </div>
     </div>
@@ -83,13 +83,13 @@
 {{end}}
 
 {{define "po_form"}}
-{{template "modal_open" dict "Title" "New purchase order" "Subtitle" "Quantities are pre-filled from your reorder levels"}}
+{{template "modal_open" dict "Title" (t "purchasing.new_purchase_order") "Subtitle" (t "purchasing.quantities_are_pre_filled_from_your_reorder")}}
   <form hx-post="/purchasing" hx-swap="none">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <div class="modal__body">
       <div class="formgrid">
         <div class="field">
-          <label for="po-supplier">Supplier</label>
+          <label for="po-supplier">{{t "common.supplier"}}</label>
           <select class="select" id="po-supplier" name="supplier_id"
                   hx-get="/purchasing/new/lines"
                   hx-trigger="change"
@@ -100,21 +100,21 @@
           </select>
         </div>
         <div class="field">
-          <label for="po-expected">Expected delivery</label>
+          <label for="po-expected">{{t "purchasing.expected_delivery"}}</label>
           <input class="input" id="po-expected" type="date" name="expected_at" value="{{.Expected}}" placeholder=" ">
         </div>
         <div class="field span-2">
-          <label for="po-notes">Notes</label>
-          <input class="input" id="po-notes" name="notes" placeholder="Anything the supplier should know">
+          <label for="po-notes">{{t "common.notes"}}</label>
+          <input class="input" id="po-notes" name="notes" placeholder="{{t "purchasing.anything_the_supplier_should_know"}}">
         </div>
       </div>
 
       {{template "po_lines" .}}
     </div>
     <div class="modal__foot">
-      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <button type="button" class="btn" data-close-modal>{{t "common.cancel"}}</button>
       <span class="spacer"></span>
-      <button type="submit" class="btn btn--primary">Raise order</button>
+      <button type="submit" class="btn btn--primary">{{t "purchasing.raise_order"}}</button>
     </div>
   </form>
 {{template "modal_close"}}
@@ -125,7 +125,7 @@
   {{if .Lines}}
     <div class="tablewrap">
       <table class="table">
-        <thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Order qty</th><th class="num">Unit cost</th></tr></thead>
+        <thead><tr><th>{{t "common.product"}}</th><th class="num">{{t "common.on_hand"}}</th><th class="num">{{t "purchasing.order_qty"}}</th><th class="num">{{t "common.unit_cost"}}</th></tr></thead>
         <tbody>
           {{range .Lines}}
             <tr>
@@ -147,7 +147,7 @@
       </table>
     </div>
   {{else}}
-    {{template "empty" dict "Icon" "✅" "Title" "Nothing to reorder from this supplier" "Body" "Everything they supply is above its reorder level. Pick another supplier, or set reorder levels on the products you want tracked."}}
+    {{template "empty" dict "Icon" "✅" "Title" (t "purchasing.nothing_to_reorder_from_this_supplier") "Body" (t "purchasing.everything_they_supply_is_above_its_reorder")}}
   {{end}}
 </div>
 {{end}}

@@ -1,25 +1,25 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Customers">
+  <div class="page" data-page-title="{{t "customers.customers"}}">
     <div class="page__head">
       <div>
-        <h2>Customers</h2>
-        <p>Optional loyalty records. Attach one at the till to award points.</p>
+        <h2>{{t "customers.customers"}}</h2>
+        <p>{{t "customers.optional_loyalty_records_attach_one_at"}}</p>
       </div>
       <span class="spacer"></span>
       <button class="btn btn--primary" onclick="document.getElementById('cust-name').focus()">
-        {{template "icon" "user-plus"}} Add a customer
+        {{template "icon" "user-plus"}} {{t "customers.add_a_customer"}}
       </button>
     </div>
 
     <div class="grid grid--list">
       <div class="card">
         <div class="card__head">
-          <h3>Members</h3>
+          <h3>{{t "customers.members"}}</h3>
           <span class="spacer"></span>
           <div class="searchbox" style="width: 14rem">
             {{template "icon" "search"}}
-            <input type="search" class="input" name="q" value="{{.Query}}" placeholder="Name or phone"
+            <input type="search" class="input" name="q" value="{{.Query}}" placeholder="{{t "customers.name_or_phone"}}"
                    hx-get="/customers"
                    hx-trigger="input changed delay:200ms, search"
                    hx-target="#customer-list" hx-select="#customer-list" hx-swap="outerHTML show:none"
@@ -32,7 +32,7 @@
       </div>
 
       <div class="card">
-        <div class="card__head"><h3>Add a customer</h3></div>
+        <div class="card__head"><h3>{{t "customers.add_a_customer"}}</h3></div>
         <div class="card__body">
           <form class="col"
                 hx-post="/customers"
@@ -40,19 +40,17 @@
                 hx-on::after-request="this.reset()">
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
             <div class="formgrid formgrid--tight">
-              <div class="field span-2"><label for="cust-name">Name</label><input class="input" id="cust-name" name="name" required placeholder=" "></div>
-              <div class="field"><label for="cust-phone">Phone</label><input class="input" id="cust-phone" name="phone" inputmode="tel" placeholder=" "></div>
-              <div class="field"><label for="cust-email">Email</label><input class="input" id="cust-email" name="email" type="email" placeholder=" "></div>
-              <div class="field span-2"><label for="cust-notes">Notes</label><input class="input" id="cust-notes" name="notes" placeholder=" "></div>
+              <div class="field span-2"><label for="cust-name">{{t "common.name"}}</label><input class="input" id="cust-name" name="name" required placeholder=" "></div>
+              <div class="field"><label for="cust-phone">{{t "common.phone"}}</label><input class="input" id="cust-phone" name="phone" inputmode="tel" placeholder=" "></div>
+              <div class="field"><label for="cust-email">{{t "common.email"}}</label><input class="input" id="cust-email" name="email" type="email" placeholder=" "></div>
+              <div class="field span-2"><label for="cust-notes">{{t "common.notes"}}</label><input class="input" id="cust-notes" name="notes" placeholder=" "></div>
             </div>
-            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add customer</button>
+            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} {{t "customers.add_customer"}}</button>
           </form>
 
           <hr class="divider mt-4">
           <p class="small muted mt-3">
-            Points are awarded automatically at checkout, at
-            <strong>{{.Settings.LoyaltyRate}}</strong> point{{if ne .Settings.LoyaltyRate 1.0}}s{{end}}
-            per {{.Settings.Currency}}1 spent. Change the rate in Settings.
+            {{t "customers.loyalty_explainer" .Settings.LoyaltyRate .Settings.Currency}}
           </p>
         </div>
       </div>
@@ -66,7 +64,7 @@
   {{if .Customers}}
     <div class="tablewrap">
       <table class="table">
-        <thead><tr><th>Customer</th><th>Contact</th><th class="num">Visits</th><th class="num">Spend</th><th class="num">Points</th><th class="shrink"></th></tr></thead>
+        <thead><tr><th>{{t "common.customer"}}</th><th>{{t "common.contact"}}</th><th class="num">{{t "customers.visits"}}</th><th class="num">{{t "customers.spend"}}</th><th class="num">{{t "customers.points"}}</th><th class="shrink"></th></tr></thead>
         <tbody>
           {{range .Customers}}
             <tr>
@@ -93,7 +91,7 @@
                   <input type="hidden" name="notes" value="{{.Notes}}">
                   <span class="badge" data-tone="accent">{{.Points}}</span>
                   <input class="input input--money" name="points_delta" placeholder="±" style="width: 4.5rem"
-                         inputmode="numeric" title="Adjust points and press Enter">
+                         inputmode="numeric" title="{{t "customers.adjust_points_and_press_enter"}}">
                 </form>
               </td>
               <td class="shrink">
@@ -112,7 +110,7 @@
       </table>
     </div>
   {{else}}
-    {{template "empty" dict "Icon" "👥" "Title" "No customers yet" "Body" "Loyalty is optional — add regulars here and attach them at the till."}}
+    {{template "empty" dict "Icon" "👥" "Title" (t "customers.no_customers_yet") "Body" (t "customers.loyalty_is_optional_add_regulars_here_and")}}
   {{end}}
 </div>
 {{end}}

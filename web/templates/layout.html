@@ -1,5 +1,5 @@
 {{define "layout"}}<!doctype html>
-<html lang="en">
+<html lang="{{.Locale}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -25,7 +25,7 @@
 
     <div class="main">
       <header class="topbar">
-        <button type="button" class="btn btn--ghost btn--icon" data-rail-toggle aria-label="Toggle menu">
+        <button type="button" class="btn btn--ghost btn--icon" data-rail-toggle aria-label="{{t "layout.toggle_menu"}}">
           {{template "icon" "menu"}}
         </button>
         <h1 id="topbar-title">{{.Title}}</h1>
@@ -65,19 +65,33 @@
 <div class="row row--tight">
   {{if .OpenShift}}
     <a href="/shifts" class="badge" data-tone="ok" preload>
-      <span class="badge__dot"></span> Shift open · {{.Settings.Currency}}{{money .OpenShift.ExpectedCash}}
+      <span class="badge__dot"></span> {{t "layout.shift_open"}} {{.Settings.Currency}}{{money .OpenShift.ExpectedCash}}
     </a>
   {{else}}
-    <a href="/shifts" class="badge" data-tone="low" preload>No shift open</a>
+    <a href="/shifts" class="badge" data-tone="low" preload>{{t "layout.no_shift_open"}}</a>
   {{end}}
 
-  <div class="row row--tight" role="group" aria-label="Theme">
-    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="light" aria-label="Light theme">{{template "icon" "sun"}}</button>
-    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="dark" aria-label="Dark theme">{{template "icon" "moon"}}</button>
-    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="system" aria-label="Match system">{{template "icon" "monitor"}}</button>
+  <div class="row row--tight" role="group" aria-label="{{t "layout.theme"}}">
+    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="light" aria-label="{{t "layout.light_theme"}}">{{template "icon" "sun"}}</button>
+    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="dark" aria-label="{{t "layout.dark_theme"}}">{{template "icon" "moon"}}</button>
+    <button type="button" class="btn btn--ghost btn--icon btn--sm" data-theme-option="system" aria-label="{{t "layout.match_system"}}">{{template "icon" "monitor"}}</button>
   </div>
 
-  <a href="/register" class="btn btn--primary btn--sm" preload>{{template "icon" "scan"}} Register</a>
+  {{/* Per-browser language choice. A form post rather than a client toggle,
+       because switching language re-renders every string on the server. */}}
+  <div class="langswitch row row--tight" role="group" aria-label="{{t "layout.language"}}">
+    {{$loc := .Locale}}
+    {{range .Languages}}
+      <form method="post" action="/language/{{.Locale}}" hx-post="/language/{{.Locale}}" hx-swap="none">
+        <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+        <button type="submit" class="btn btn--ghost btn--sm langswitch__btn" lang="{{.Locale}}"
+                {{if eq $loc .Locale}}aria-current="true"{{end}}
+                title="{{.English}}">{{.Native}}</button>
+      </form>
+    {{end}}
+  </div>
+
+  <a href="/register" class="btn btn--primary btn--sm" preload>{{template "icon" "scan"}} {{t "common.register"}}</a>
 </div>
 {{end}}
 
@@ -87,20 +101,20 @@
     <span class="rail__mark" aria-hidden="true">{{initials .Settings.StoreName}}</span>
     <span class="rail__name">
       <strong>{{.Settings.StoreName}}</strong>
-      <span>Point of sale</span>
+      <span>{{t "layout.point_of_sale"}}</span>
     </span>
   </div>
 
   {{template "rail_nav" .}}
 
   <div class="rail__foot">
-    <form method="post" action="/logout" hx-post="/logout" hx-confirm="Sign out of {{.Settings.StoreName}}?">
+    <form method="post" action="/logout" hx-post="/logout" hx-confirm="{{t "layout.sign_out_confirm" .Settings.StoreName}}">
       <input type="hidden" name="_csrf" value="{{.CSRF}}">
-      <button type="submit" class="userchip" title="Sign out">
+      <button type="submit" class="userchip" title="{{t "layout.sign_out"}}">
         <span class="userchip__avatar">{{.User.Initials}}</span>
         <span class="userchip__meta">
           <strong>{{.User.Name}}</strong>
-          <span>{{.User.RoleLabel}} · Sign out</span>
+          <span>{{.User.RoleLabel}} {{t "layout.sign_out_2"}}</span>
         </span>
       </button>
     </form>
@@ -109,26 +123,26 @@
 {{end}}
 
 {{define "rail_nav"}}
-<nav class="rail__nav" id="rail-nav" hx-swap-oob="true" aria-label="Main">
+<nav class="rail__nav" id="rail-nav" hx-swap-oob="true" aria-label="{{t "layout.main"}}">
   {{$nav := .Nav}}
-  {{template "navlink" dict "Href" "/" "Icon" "home" "Label" "Dashboard" "Key" "dashboard" "Nav" $nav}}
-  {{template "navlink" dict "Href" "/register" "Icon" "scan" "Label" "Register" "Key" "register" "Nav" $nav "Badge" .HeldCount "BadgeTone" "warn"}}
-  {{template "navlink" dict "Href" "/sales" "Icon" "receipt" "Label" "Sales" "Key" "sales" "Nav" $nav}}
-  {{template "navlink" dict "Href" "/shifts" "Icon" "wallet" "Label" "Shifts" "Key" "shifts" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/" "Icon" "home" "Label" (t "dashboard.dashboard") "Key" "dashboard" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/register" "Icon" "scan" "Label" (t "common.register") "Key" "register" "Nav" $nav "Badge" .HeldCount "BadgeTone" "warn"}}
+  {{template "navlink" dict "Href" "/sales" "Icon" "receipt" "Label" (t "common.sales") "Key" "sales" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/shifts" "Icon" "wallet" "Label" (t "shifts.shifts") "Key" "shifts" "Nav" $nav}}
 
-  <div class="rail__group">Store</div>
-  {{template "navlink" dict "Href" "/products" "Icon" "tag" "Label" "Products" "Key" "products" "Nav" $nav}}
-  {{template "navlink" dict "Href" "/inventory" "Icon" "box" "Label" "Inventory" "Key" "inventory" "Nav" $nav "Badge" .LowStockCount "BadgeTone" "warn"}}
+  <div class="rail__group">{{t "common.store"}}</div>
+  {{template "navlink" dict "Href" "/products" "Icon" "tag" "Label" (t "common.products") "Key" "products" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/inventory" "Icon" "box" "Label" (t "common.inventory") "Key" "inventory" "Nav" $nav "Badge" .LowStockCount "BadgeTone" "warn"}}
   {{if .User.IsManager}}
-    {{template "navlink" dict "Href" "/purchasing" "Icon" "truck" "Label" "Purchasing" "Key" "purchasing" "Nav" $nav}}
+    {{template "navlink" dict "Href" "/purchasing" "Icon" "truck" "Label" (t "common.purchasing") "Key" "purchasing" "Nav" $nav}}
   {{end}}
-  {{template "navlink" dict "Href" "/customers" "Icon" "users" "Label" "Customers" "Key" "customers" "Nav" $nav}}
+  {{template "navlink" dict "Href" "/customers" "Icon" "users" "Label" (t "customers.customers") "Key" "customers" "Nav" $nav}}
 
   {{if .User.IsManager}}
-    <div class="rail__group">Insight</div>
-    {{template "navlink" dict "Href" "/reports" "Icon" "chart" "Label" "Reports" "Key" "reports" "Nav" $nav}}
-    {{template "navlink" dict "Href" "/accounting" "Icon" "book" "Label" "Accounting" "Key" "accounting" "Nav" $nav}}
-    {{template "navlink" dict "Href" "/settings" "Icon" "settings" "Label" "Settings" "Key" "settings" "Nav" $nav}}
+    <div class="rail__group">{{t "layout.insight"}}</div>
+    {{template "navlink" dict "Href" "/reports" "Icon" "chart" "Label" (t "common.reports") "Key" "reports" "Nav" $nav}}
+    {{template "navlink" dict "Href" "/accounting" "Icon" "book" "Label" (t "common.accounting") "Key" "accounting" "Nav" $nav}}
+    {{template "navlink" dict "Href" "/settings" "Icon" "settings" "Label" (t "common.settings") "Key" "settings" "Nav" $nav}}
   {{end}}
 </nav>
 {{end}}

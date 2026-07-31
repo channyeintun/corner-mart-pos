@@ -1,6 +1,6 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Payables">
+  <div class="page" data-page-title="{{t "common.payables"}}">
     {{template "payables_body" .}}
   </div>
 </div>
@@ -10,42 +10,42 @@
 <div id="payables-body" class="col" style="gap: var(--sp-5)">
   <div class="page__head">
     <div>
-      <h2>Payables</h2>
-      <p>What the shop owes its suppliers, and how overdue it is.</p>
+      <h2>{{t "common.payables"}}</h2>
+      <p>{{t "payables.what_the_shop_owes_its_suppliers_and_how"}}</p>
     </div>
     <span class="spacer"></span>
-    <a class="btn" href="/accounting" preload>{{template "icon" "chart"}} Accounting</a>
-    <a class="btn" href="/purchasing" preload>{{template "icon" "truck"}} Purchasing</a>
+    <a class="btn" href="/accounting" preload>{{template "icon" "chart"}} {{t "common.accounting"}}</a>
+    <a class="btn" href="/purchasing" preload>{{template "icon" "truck"}} {{t "common.purchasing"}}</a>
   </div>
 
   <div class="grid grid--stats">
     <div class="stat" data-tone="warn">
-      <span class="stat__label">Total owed</span>
+      <span class="stat__label">{{t "payables.total_owed"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Aging.Total}}</span>
-      <span class="stat__meta">{{len .Aging.Rows}} suppliers</span>
+      <span class="stat__meta">{{t "payables.n_suppliers" (len .Aging.Rows)}}</span>
     </div>
     <div class="stat">
-      <span class="stat__label">Not yet due</span>
+      <span class="stat__label">{{t "payables.not_yet_due"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Aging.Current}}</span>
     </div>
     <div class="stat" data-tone="warn">
-      <span class="stat__label">1–30 days late</span>
+      <span class="stat__label">{{t "payables.130_days_late"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Aging.Days30}}</span>
     </div>
     <div class="stat" data-tone="danger">
-      <span class="stat__label">Over 30 days late</span>
+      <span class="stat__label">{{t "payables.over_30_days_late"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money (addMoney (addMoney .Aging.Days60 .Aging.Days90) .Aging.Days90UP)}}</span>
     </div>
   </div>
 
   {{if .Aging.Rows}}
     <div class="card">
-      <div class="card__head"><h3>Aging by supplier</h3></div>
+      <div class="card__head"><h3>{{t "payables.aging_by_supplier"}}</h3></div>
       <div class="card__body card__body--flush">
         <div class="tablewrap">
           <table class="table">
             <thead>
-              <tr><th>Supplier</th><th class="num">Not due</th><th class="num">1–30</th><th class="num">31–60</th><th class="num">61–90</th><th class="num">90+</th><th class="num">Total</th></tr>
+              <tr><th>{{t "common.supplier"}}</th><th class="num">{{t "payables.not_due"}}</th><th class="num">1–30</th><th class="num">31–60</th><th class="num">61–90</th><th class="num">90+</th><th class="num">{{t "common.total"}}</th></tr>
             </thead>
             <tbody>
               {{range .Aging.Rows}}
@@ -62,7 +62,7 @@
             </tbody>
             <tfoot>
               <tr style="background: var(--surface-3)">
-                <td class="bold">All suppliers</td>
+                <td class="bold">{{t "common.all_suppliers"}}</td>
                 <td class="num">{{.Settings.Currency}}{{money .Aging.Current}}</td>
                 <td class="num">{{.Settings.Currency}}{{money .Aging.Days30}}</td>
                 <td class="num">{{.Settings.Currency}}{{money .Aging.Days60}}</td>
@@ -80,7 +80,7 @@
   <div class="grid grid--list">
     <div class="card">
       <div class="card__head">
-        <h3>Invoices</h3>
+        <h3>{{t "payables.invoices"}}</h3>
         <span class="spacer"></span>
         <div class="chiprow">
           {{range $s := list "outstanding" "open" "paid" "all"}}
@@ -97,7 +97,7 @@
         {{if .Invoices}}
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>Invoice</th><th>Supplier</th><th>Due</th><th>Status</th><th class="num">Total</th><th class="num">Outstanding</th><th class="shrink"></th></tr></thead>
+              <thead><tr><th>{{t "payables.invoice"}}</th><th>{{t "common.supplier"}}</th><th>{{t "payables.due"}}</th><th>{{t "common.status"}}</th><th class="num">{{t "common.total"}}</th><th class="num">{{t "common.outstanding"}}</th><th class="shrink"></th></tr></thead>
               <tbody>
                 {{range .Invoices}}
                   <tr>
@@ -108,13 +108,13 @@
                     <td>{{.SupplierName}}</td>
                     <td class="small muted nowrap">
                       {{date .DueOn}}
-                      {{if gt .DaysOverdue 0}}<div class="tiny" style="color: var(--danger)">{{.DaysOverdue}} days late</div>{{end}}
+                      {{if gt .DaysOverdue 0}}<div class="tiny" style="color: var(--danger)">{{t "payables.n_days_late" .DaysOverdue}}</div>{{end}}
                     </td>
                     <td>
-                      {{if eq .Status "paid"}}<span class="badge" data-tone="ok">Paid</span>
-                      {{else if eq .Status "part_paid"}}<span class="badge" data-tone="low">Part paid</span>
-                      {{else if eq .Status "cancelled"}}<span class="badge" data-tone="out">Cancelled</span>
-                      {{else}}<span class="badge" data-tone="info">Open</span>{{end}}
+                      {{if eq .Status "paid"}}<span class="badge" data-tone="ok">{{t "payables.paid"}}</span>
+                      {{else if eq .Status "part_paid"}}<span class="badge" data-tone="low">{{t "payables.part_paid"}}</span>
+                      {{else if eq .Status "cancelled"}}<span class="badge" data-tone="out">{{t "common.cancelled"}}</span>
+                      {{else}}<span class="badge" data-tone="info">{{t "common.open"}}</span>{{end}}
                     </td>
                     <td class="num muted">{{$.Settings.Currency}}{{money .Total}}</td>
                     <td class="num bold">{{if .Outstanding}}{{$.Settings.Currency}}{{money .Outstanding}}{{else}}—{{end}}</td>
@@ -123,7 +123,7 @@
                         {{if gt (cents .Outstanding) 0}}
                           <button class="btn btn--sm btn--primary"
                                   hx-get="/payables/{{.ID}}/pay" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
-                            Pay
+                            {{t "common.pay"}}
                           </button>
                         {{end}}
                         {{if and (eq .Status "open") (eq (cents .Paid) 0)}}
@@ -143,14 +143,14 @@
             </table>
           </div>
         {{else}}
-          {{template "empty" dict "Icon" "✅" "Title" "Nothing outstanding" "Body" "Receiving a delivery raises the invoice for it automatically."}}
+          {{template "empty" dict "Icon" "✅" "Title" (t "payables.nothing_outstanding") "Body" (t "payables.receiving_a_delivery_raises_the_invoice_for")}}
         {{end}}
       </div>
     </div>
 
     <div class="col">
       <div class="card">
-        <div class="card__head"><h3>Add an invoice</h3></div>
+        <div class="card__head"><h3>{{t "payables.add_an_invoice"}}</h3></div>
         <div class="card__body">
           <form class="col"
                 hx-post="/payables"
@@ -159,30 +159,30 @@
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
             <div class="formgrid formgrid--tight">
               <div class="field span-2">
-                <label for="i-supplier">Supplier</label>
+                <label for="i-supplier">{{t "common.supplier"}}</label>
                 <select class="select" id="i-supplier" name="supplier_id" required>
                   {{range .Suppliers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
                 </select>
               </div>
               <div class="field">
-                <label for="i-total">Amount</label>
+                <label for="i-total">{{t "common.amount"}}</label>
                 <div class="inputgroup">
                   <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
                   <input class="input input--money" id="i-total" name="total" inputmode="decimal" required placeholder=" ">
                 </div>
               </div>
-              <div class="field"><label for="i-ref">Their reference</label><input class="input" id="i-ref" name="reference" placeholder=" "></div>
-              <div class="field"><label for="i-issued">Issued</label><input class="input" id="i-issued" type="date" name="issued_on" value="{{.Today}}" placeholder=" "></div>
-              <div class="field"><label for="i-due">Due</label><input class="input" id="i-due" type="date" name="due_on" value="{{.DueSoon}}" placeholder=" "></div>
+              <div class="field"><label for="i-ref">{{t "payables.their_reference"}}</label><input class="input" id="i-ref" name="reference" placeholder=" "></div>
+              <div class="field"><label for="i-issued">{{t "payables.issued"}}</label><input class="input" id="i-issued" type="date" name="issued_on" value="{{.Today}}" placeholder=" "></div>
+              <div class="field"><label for="i-due">{{t "payables.due"}}</label><input class="input" id="i-due" type="date" name="due_on" value="{{.DueSoon}}" placeholder=" "></div>
             </div>
-            <button class="btn btn--primary" type="submit">Raise invoice</button>
-            <p class="tiny faint">For a bill that did not come through a purchase order.</p>
+            <button class="btn btn--primary" type="submit">{{t "payables.raise_invoice"}}</button>
+            <p class="tiny faint">{{t "payables.for_a_bill_that_did_not_come_through_a"}}</p>
           </form>
         </div>
       </div>
 
       <div class="card">
-        <div class="card__head"><h3>Recent payments</h3></div>
+        <div class="card__head"><h3>{{t "payables.recent_payments"}}</h3></div>
         <div class="card__body card__body--flush">
           {{if .Payments}}
             <div class="tablewrap">
@@ -199,7 +199,7 @@
               </table>
             </div>
           {{else}}
-            <p class="small faint" style="padding: var(--sp-4)">Nothing paid out yet.</p>
+            <p class="small faint" style="padding: var(--sp-4)">{{t "payables.nothing_paid_out_yet"}}</p>
           {{end}}
         </div>
       </div>
@@ -209,19 +209,19 @@
 {{end}}
 
 {{define "pay_modal"}}
-{{template "modal_open" dict "Title" "Pay supplier" "Subtitle" .Invoice.InvoiceNo "Size" "modal--sm"}}
+{{template "modal_open" dict "Title" (t "payables.pay_supplier") "Subtitle" .Invoice.InvoiceNo "Size" "modal--sm"}}
   <form hx-post="/payables/{{.Invoice.ID}}/pay"
         hx-target="#payables-body" hx-select="#payables-body" hx-swap="outerHTML show:none">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
     <div class="modal__body col">
       <div class="cashgrid">
         <div class="cashcell"><span>{{.Invoice.SupplierName}}</span><strong>{{.Settings.Currency}}{{money .Invoice.Total}}</strong></div>
-        <div class="cashcell"><span>Already paid</span><strong>{{.Settings.Currency}}{{money .Invoice.Paid}}</strong></div>
-        <div class="cashcell" data-tone="short"><span>Outstanding</span><strong>{{.Settings.Currency}}{{money .Invoice.Outstanding}}</strong></div>
+        <div class="cashcell"><span>{{t "payables.already_paid"}}</span><strong>{{.Settings.Currency}}{{money .Invoice.Paid}}</strong></div>
+        <div class="cashcell" data-tone="short"><span>{{t "common.outstanding"}}</span><strong>{{.Settings.Currency}}{{money .Invoice.Outstanding}}</strong></div>
       </div>
 
       <div class="field">
-        <label for="pay-amount">Amount to pay</label>
+        <label for="pay-amount">{{t "payables.amount_to_pay"}}</label>
         <div class="inputgroup">
           <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
           <input class="input input--money input--lg" id="pay-amount" name="amount" inputmode="decimal"
@@ -230,18 +230,18 @@
       </div>
       <div class="formgrid formgrid--tight">
         <div class="field">
-          <label for="pay-method">Paid by</label>
+          <label for="pay-method">{{t "common.paid_by"}}</label>
           <select class="select" id="pay-method" name="method">
             {{range .Methods}}<option value="{{.Code}}">{{.Name}}</option>{{end}}
           </select>
         </div>
-        <div class="field"><label for="pay-date">Date</label><input class="input" id="pay-date" type="date" name="paid_on" value="{{.Today}}" placeholder=" "></div>
-        <div class="field span-2"><label for="pay-ref">Reference</label><input class="input" id="pay-ref" name="reference" placeholder="Transfer or cheque number"></div>
+        <div class="field"><label for="pay-date">{{t "common.date"}}</label><input class="input" id="pay-date" type="date" name="paid_on" value="{{.Today}}" placeholder=" "></div>
+        <div class="field span-2"><label for="pay-ref">{{t "common.reference"}}</label><input class="input" id="pay-ref" name="reference" placeholder="{{t "payables.transfer_or_cheque_number"}}"></div>
       </div>
 
       {{if .Payments}}
         <hr class="divider">
-        <span class="label">Already paid against this invoice</span>
+        <span class="label">{{t "payables.already_paid_against_this_invoice"}}</span>
         <div class="tablewrap">
           <table class="table">
             <tbody>
@@ -258,9 +258,9 @@
       {{end}}
     </div>
     <div class="modal__foot">
-      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <button type="button" class="btn" data-close-modal>{{t "common.cancel"}}</button>
       <span class="spacer"></span>
-      <button type="submit" class="btn btn--primary">Record payment</button>
+      <button type="submit" class="btn btn--primary">{{t "payables.record_payment"}}</button>
     </div>
   </form>
 {{template "modal_close"}}

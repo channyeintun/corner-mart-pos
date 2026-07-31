@@ -151,7 +151,7 @@ func (s *Server) getReports(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Reports"
+	data["Title"] = s.tr(r).T("common.reports")
 	data["Nav"] = "reports"
 	s.renderPage(w, r, "reports", data)
 }

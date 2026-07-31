@@ -1,13 +1,13 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Settings">
+  <div class="page" data-page-title="{{t "common.settings"}}">
     <div class="page__head">
       <div>
-        <h2>Settings</h2>
-        <p>Shop details, tax, tenders, and the receipt.</p>
+        <h2>{{t "common.settings"}}</h2>
+        <p>{{t "settings.shop_details_tax_tenders_and_the_receipt"}}</p>
       </div>
       <span class="spacer"></span>
-      {{if .User.IsAdmin}}<a class="btn" href="/staff" preload>{{template "icon" "users"}} Staff</a>{{end}}
+      {{if .User.IsAdmin}}<a class="btn" href="/staff" preload>{{template "icon" "users"}} {{t "common.staff"}}</a>{{end}}
     </div>
 
     {{template "settings_state" .}}
@@ -23,14 +23,14 @@
       <div class="card__body">
         <div class="row row--wrap">
           <div>
-            <strong>Your catalogue is empty.</strong>
-            <p class="small muted">Load a starter convenience-store assortment — around 70 products with barcodes, categories, and suppliers — so you can try the till straight away.</p>
+            <strong>{{t "settings.your_catalogue_is_empty"}}</strong>
+            <p class="small muted">{{t "settings.load_a_starter_convenience_store"}}</p>
           </div>
           <span class="spacer"></span>
           <form hx-post="/settings/seed" hx-swap="none">
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
-            <label class="check"><input type="checkbox" name="with_history" value="1"> with sample sales history</label>
-            <button class="btn btn--primary mt-2" type="submit">Load starter catalogue</button>
+            <label class="check"><input type="checkbox" name="with_history" value="1"> {{t "settings.with_sample_sales_history"}}</label>
+            <button class="btn btn--primary mt-2" type="submit">{{t "settings.load_starter_catalogue"}}</button>
           </form>
         </div>
       </div>
@@ -41,73 +41,83 @@
         hx-post="/settings"
         hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
-    <div class="card__head"><h3>Store</h3></div>
+    <div class="card__head"><h3>{{t "common.store"}}</h3></div>
     <div class="card__body">
       <div class="formgrid">
-        <div class="field span-2"><label for="store_name">Store name</label><input class="input" id="store_name" name="store_name" value="{{.Settings.StoreName}}" placeholder=" "></div>
-        <div class="field"><label for="store_phone">Phone</label><input class="input" id="store_phone" name="store_phone" value="{{.Settings.StorePhone}}" placeholder=" "></div>
-        <div class="field span-2"><label for="store_address">Address</label><input class="input" id="store_address" name="store_address" value="{{.Settings.StoreAddress}}" placeholder=" "></div>
-        <div class="field"><label for="store_tax_id">Tax ID</label><input class="input" id="store_tax_id" name="store_tax_id" value="{{.Settings.StoreTaxID}}" placeholder=" "></div>
+        <div class="field span-2"><label for="store_name">{{t "settings.store_name"}}</label><input class="input" id="store_name" name="store_name" value="{{.Settings.StoreName}}" placeholder=" "></div>
+        <div class="field"><label for="store_phone">{{t "common.phone"}}</label><input class="input" id="store_phone" name="store_phone" value="{{.Settings.StorePhone}}" placeholder=" "></div>
+        <div class="field span-2"><label for="store_address">{{t "common.address"}}</label><input class="input" id="store_address" name="store_address" value="{{.Settings.StoreAddress}}" placeholder=" "></div>
+        <div class="field"><label for="store_tax_id">{{t "common.tax_id"}}</label><input class="input" id="store_tax_id" name="store_tax_id" value="{{.Settings.StoreTaxID}}" placeholder=" "></div>
 
-        <div class="field"><label for="currency_symbol">Currency symbol</label><input class="input" id="currency_symbol" name="currency_symbol" value="{{.Settings.Currency}}" maxlength="4" placeholder=" "></div>
-        <div class="field"><label for="currency_code">Currency code</label><input class="input" id="currency_code" name="currency_code" value="{{.Settings.CurrencyCode}}" maxlength="4" placeholder=" "></div>
-        <div class="field"><label for="receipt_prefix">Receipt prefix</label><input class="input" id="receipt_prefix" name="receipt_prefix" value="{{.Settings.ReceiptPrefix}}" maxlength="4" placeholder=" "></div>
+        <div class="field"><label for="currency_symbol">{{t "settings.currency_symbol"}}</label><input class="input" id="currency_symbol" name="currency_symbol" value="{{.Settings.Currency}}" maxlength="4" placeholder=" "></div>
+        <div class="field"><label for="currency_code">{{t "settings.currency_code"}}</label><input class="input" id="currency_code" name="currency_code" value="{{.Settings.CurrencyCode}}" maxlength="4" placeholder=" "></div>
+        <div class="field"><label for="receipt_prefix">{{t "settings.receipt_prefix"}}</label><input class="input" id="receipt_prefix" name="receipt_prefix" value="{{.Settings.ReceiptPrefix}}" maxlength="4" placeholder=" "></div>
 
-        <div class="field"><label for="loyalty">Loyalty points per {{.Settings.Currency}}1</label><input class="input" id="loyalty" name="loyalty_points_per_unit" value="{{.Settings.LoyaltyRate}}" inputmode="decimal" placeholder=" "></div>
-        <div class="field"><label for="minage">Default minimum age</label><input class="input" id="minage" name="default_min_age" value="{{.Settings.DefaultMinAge}}" inputmode="numeric" placeholder=" "></div>
+        <div class="field"><label for="loyalty">{{t "settings.loyalty_points_per"}} {{.Settings.Currency}}1</label><input class="input" id="loyalty" name="loyalty_points_per_unit" value="{{.Settings.LoyaltyRate}}" inputmode="decimal" placeholder=" "></div>
+        <div class="field"><label for="minage">{{t "settings.default_minimum_age"}}</label><input class="input" id="minage" name="default_min_age" value="{{.Settings.DefaultMinAge}}" inputmode="numeric" placeholder=" "></div>
+        <div class="field">
+          <label for="language">{{t "settings.language"}}</label>
+          <select class="select" id="language" name="language">
+            {{$current := .Settings.Language}}
+            {{range .Languages}}
+              <option value="{{.Locale}}" {{if eq $current (printf "%s" .Locale)}}selected{{end}}>{{.Native}} — {{.English}}</option>
+            {{end}}
+          </select>
+          <span class="field__hint">{{t "settings.the_language_new_browsers_start_in"}}</span>
+        </div>
       </div>
 
       <hr class="divider mt-4">
 
       <div class="formgrid mt-3">
-        <div class="field span-2"><label for="receipt_header">Receipt header</label><input class="input" id="receipt_header" name="receipt_header" value="{{.Settings.ReceiptHeader}}" placeholder="Printed under the shop details"></div>
-        <div class="field span-2"><label for="receipt_footer">Receipt footer</label><input class="input" id="receipt_footer" name="receipt_footer" value="{{.Settings.ReceiptFooter}}" placeholder=" "></div>
+        <div class="field span-2"><label for="receipt_header">{{t "settings.receipt_header"}}</label><input class="input" id="receipt_header" name="receipt_header" value="{{.Settings.ReceiptHeader}}" placeholder="{{t "settings.printed_under_the_shop_details"}}"></div>
+        <div class="field span-2"><label for="receipt_footer">{{t "settings.receipt_footer"}}</label><input class="input" id="receipt_footer" name="receipt_footer" value="{{.Settings.ReceiptFooter}}" placeholder=" "></div>
       </div>
 
       <hr class="divider mt-4">
 
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Prices include tax</strong>
-          <span>Turn on where shelf prices are tax-inclusive; tax is then extracted from the total instead of added on top</span>
+          <strong>{{t "settings.prices_include_tax"}}</strong>
+          <span>{{t "settings.turn_on_where_shelf_prices_are_tax"}}</span>
         </div>
         <label class="check"><input type="checkbox" name="tax_inclusive" value="1" {{if .Settings.TaxInclusive}}checked{{end}}></label>
       </div>
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Require an open shift to take payments</strong>
-          <span>Keeps the cash drawer reconcilable</span>
+          <strong>{{t "settings.require_an_open_shift_to_take_payments"}}</strong>
+          <span>{{t "settings.keeps_the_cash_drawer_reconcilable"}}</span>
         </div>
         <label class="check"><input type="checkbox" name="require_shift" value="1" {{if .Settings.RequireShift}}checked{{end}}></label>
       </div>
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Low stock alerts</strong>
-          <span>Shows the reorder badge in the sidebar</span>
+          <strong>{{t "settings.low_stock_alerts"}}</strong>
+          <span>{{t "settings.shows_the_reorder_badge_in_the_sidebar"}}</span>
         </div>
         <label class="check"><input type="checkbox" name="low_stock_alert" value="1" {{if .Settings.LowStockAlert}}checked{{end}}></label>
       </div>
     </div>
     <div class="card__foot">
-      <span class="small muted">Changes apply immediately across the app.</span>
+      <span class="small muted">{{t "settings.changes_apply_immediately_across_the_app"}}</span>
       <span class="spacer"></span>
-      <button class="btn btn--primary" type="submit">Save settings</button>
+      <button class="btn btn--primary" type="submit">{{t "settings.save_settings"}}</button>
     </div>
   </form>
 
   <div class="grid grid--2">
     <div class="card">
-      <div class="card__head"><h3>Tax rates</h3></div>
+      <div class="card__head"><h3>{{t "settings.tax_rates"}}</h3></div>
       <div class="card__body card__body--flush">
         <div class="tablewrap">
           <table class="table">
-            <thead><tr><th>Name</th><th class="num">Rate</th><th>Default</th><th class="shrink"></th></tr></thead>
+            <thead><tr><th>{{t "common.name"}}</th><th class="num">{{t "common.rate"}}</th><th>{{t "settings.default"}}</th><th class="shrink"></th></tr></thead>
             <tbody>
               {{range .TaxRates}}
                 <tr>
                   <td>{{.Name}}</td>
                   <td class="num">{{.Percent}}%</td>
-                  <td>{{if .IsDefault}}<span class="badge" data-tone="ok">Default</span>{{end}}</td>
+                  <td>{{if .IsDefault}}<span class="badge" data-tone="ok">{{t "settings.default"}}</span>{{end}}</td>
                   <td class="shrink">
                     <button class="btn btn--sm btn--icon btn--danger"
                             data-confirm="Delete {{.Name}}? Products using it fall back to no tax."
@@ -128,29 +138,29 @@
               hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none"
               hx-on::after-request="this.reset()">
           <input type="hidden" name="_csrf" value="{{.CSRF}}">
-          <input class="input grow" name="name" placeholder="Rate name" required>
+          <input class="input grow" name="name" placeholder="{{t "settings.rate_name"}}" required>
           <div class="inputgroup" style="width: 7rem">
             <input class="input input--money" name="rate" placeholder="0" inputmode="decimal" required>
             <span class="inputgroup__prefix" style="border: 1px solid var(--line-strong); border-left: 0; border-radius: 0 var(--r-md) var(--r-md) 0">%</span>
           </div>
-          <label class="check"><input type="checkbox" name="is_default" value="1"> Default</label>
-          <button class="btn btn--primary btn--sm" type="submit">Add</button>
+          <label class="check"><input type="checkbox" name="is_default" value="1"> {{t "settings.default"}}</label>
+          <button class="btn btn--primary btn--sm" type="submit">{{t "common.add"}}</button>
         </form>
       </div>
     </div>
 
     <div class="card">
-      <div class="card__head"><h3>Payment methods</h3></div>
+      <div class="card__head"><h3>{{t "settings.payment_methods"}}</h3></div>
       <div class="card__body card__body--flush">
         <div class="tablewrap">
           <table class="table">
-            <thead><tr><th>Name</th><th>Code</th><th>Type</th><th>Active</th><th class="shrink"></th></tr></thead>
+            <thead><tr><th>{{t "common.name"}}</th><th>{{t "common.code"}}</th><th>{{t "common.type"}}</th><th>{{t "common.active"}}</th><th class="shrink"></th></tr></thead>
             <tbody>
               {{range .Methods}}
                 <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
                   <td>{{.Name}}</td>
                   <td><code class="tiny">{{.Code}}</code></td>
-                  <td>{{if .IsCash}}<span class="badge" data-tone="ok">Cash drawer</span>{{else}}<span class="badge">Electronic</span>{{end}}</td>
+                  <td>{{if .IsCash}}<span class="badge" data-tone="ok">{{t "settings.cash_drawer"}}</span>{{else}}<span class="badge">{{t "settings.electronic"}}</span>{{end}}</td>
                   <td>
                     <form hx-post="/settings/payment"
                           hx-target="#settings-state" hx-select="#settings-state" hx-swap="outerHTML show:none"
@@ -185,23 +195,23 @@
               hx-on::after-request="this.reset()">
           <input type="hidden" name="_csrf" value="{{.CSRF}}">
           <input type="hidden" name="is_active" value="1">
-          <input class="input grow" name="name" placeholder="Display name" required>
-          <input class="input" name="code" placeholder="code" style="width: 7rem" required>
+          <input class="input grow" name="name" placeholder="{{t "settings.display_name"}}" required>
+          <input class="input" name="code" placeholder="{{t "settings.code"}}" style="width: 7rem" required>
           <input class="input" name="sort_order" placeholder="#" value="9" style="width: 4rem" inputmode="numeric">
-          <label class="check"><input type="checkbox" name="is_cash" value="1"> Cash</label>
-          <button class="btn btn--primary btn--sm" type="submit">Add</button>
+          <label class="check"><input type="checkbox" name="is_cash" value="1"> {{t "common.cash"}}</label>
+          <button class="btn btn--primary btn--sm" type="submit">{{t "common.add"}}</button>
         </form>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <div class="card__head"><h3>Recent activity</h3><span class="spacer"></span><span class="small muted">Last 25 events</span></div>
+    <div class="card__head"><h3>{{t "settings.recent_activity"}}</h3><span class="spacer"></span><span class="small muted">{{t "settings.last_25_events"}}</span></div>
     <div class="card__body card__body--flush">
       {{if .Audit}}
         <div class="tablewrap">
           <table class="table">
-            <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Detail</th></tr></thead>
+            <thead><tr><th>{{t "common.when"}}</th><th>{{t "settings.who"}}</th><th>{{t "settings.action"}}</th><th>{{t "common.detail"}}</th></tr></thead>
             <tbody>
               {{range .Audit}}
                 <tr>
@@ -215,7 +225,7 @@
           </table>
         </div>
       {{else}}
-        {{template "empty" dict "Icon" "📜" "Title" "No activity recorded yet"}}
+        {{template "empty" dict "Icon" "📜" "Title" (t "settings.no_activity_recorded_yet")}}
       {{end}}
     </div>
   </div>

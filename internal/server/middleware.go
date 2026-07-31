@@ -154,17 +154,17 @@ func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) forbidden(w http.ResponseWriter, r *http.Request, user models.User) {
 	if r.Header.Get("HX-Request") == "true" {
-		s.toast(w, "error", "You do not have permission to do that.")
+		s.toast(w, "error", s.tr(r).T("toast.no_permission"))
 		w.Header().Set("HX-Reswap", "none")
 		w.WriteHeader(http.StatusOK)
 		return
 	}
 	w.WriteHeader(http.StatusForbidden)
 	s.renderPage(w, r, "error", map[string]any{
-		"Title":   "Not allowed",
+		"Title":   s.tr(r).T("error.not_allowed"),
 		"Nav":     "",
 		"Code":    http.StatusForbidden,
-		"Message": "Your account (" + user.RoleLabel() + ") cannot open that page.",
+		"Message": s.tr(r).T("error.role_cannot_open", user.RoleLabel()),
 	})
 }
 
@@ -241,7 +241,7 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 			if rec := recover(); rec != nil {
 				s.log.Error("panic", "path", r.URL.Path, "recover", rec, "stack", string(debug.Stack()))
 				if r.Header.Get("HX-Request") == "true" {
-					s.toast(w, "error", "Something went wrong. Please try again.")
+					s.toast(w, "error", s.tr(r).T("toast.something_went_wrong"))
 					w.Header().Set("HX-Reswap", "none")
 					w.WriteHeader(http.StatusOK)
 					return

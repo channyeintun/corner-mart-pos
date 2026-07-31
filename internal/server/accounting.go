@@ -144,7 +144,7 @@ func (s *Server) getAccounting(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Accounting"
+	data["Title"] = s.tr(r).T("common.accounting")
 	data["Nav"] = "accounting"
 	s.renderPage(w, r, "accounting", data)
 }
@@ -179,7 +179,7 @@ func (s *Server) postAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "account saved", "account", pathID(r, "id"), formString(r, "code"))
-	s.toast(w, "success", "Account saved")
+	s.toast(w, "success", s.tr(r).T("toast.account_saved"))
 	s.closeModal(w)
 	s.renderAccountingBody(w, r)
 }
@@ -193,7 +193,7 @@ func (s *Server) postDeleteAccount(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Account removed")
+	s.toast(w, "info", s.tr(r).T("toast.account_removed"))
 	s.renderAccountingBody(w, r)
 }
 
@@ -212,7 +212,7 @@ func (s *Server) postClosePeriod(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "period closed", "fiscal_period", 0, month.Format("January 2006"))
-	s.toast(w, "success", month.Format("January 2006")+" closed — nothing further can be posted into it")
+	s.toast(w, "success", s.tr(r).T("toast.period_closed", month.Format("January 2006")))
 	s.renderAccountingBody(w, r)
 }
 
@@ -228,7 +228,7 @@ func (s *Server) postReopenPeriod(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "period reopened", "fiscal_period", id,
 		"reopened by "+currentUser(r).Name)
-	s.toast(w, "info", "Period reopened — this is recorded in the activity log")
+	s.toast(w, "info", s.tr(r).T("toast.period_reopened"))
 	s.renderAccountingBody(w, r)
 }
 
@@ -384,7 +384,7 @@ func (s *Server) getExpenses(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Expenses"
+	data["Title"] = s.tr(r).T("common.expenses")
 	data["Nav"] = "accounting"
 	s.renderPage(w, r, "expenses", data)
 }
@@ -417,7 +417,7 @@ func (s *Server) postExpense(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "expense recorded", "expense", 0, formString(r, "memo"))
-	s.toast(w, "success", "Expense recorded and posted")
+	s.toast(w, "success", s.tr(r).T("toast.expense_recorded"))
 
 	data, err := s.expensesData(r)
 	if err != nil {
@@ -473,7 +473,7 @@ func (s *Server) getPayables(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Payables"
+	data["Title"] = s.tr(r).T("common.payables")
 	data["Nav"] = "accounting"
 	s.renderPage(w, r, "payables", data)
 }
@@ -523,7 +523,7 @@ func (s *Server) postPayInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "supplier paid", "supplier_invoice", pathID(r, "id"),
 		amount.String())
-	s.toast(w, "success", "Paid "+amount.String())
+	s.toast(w, "success", s.tr(r).T("toast.paid", amount.String()))
 	s.closeModal(w)
 	s.renderPayables(w, r)
 }
@@ -555,7 +555,7 @@ func (s *Server) postSupplierInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "supplier invoice raised", "supplier_invoice",
 		invoice.ID, invoice.InvoiceNo)
-	s.toast(w, "success", invoice.InvoiceNo+" raised")
+	s.toast(w, "success", s.tr(r).T("toast.invoice_raised", invoice.InvoiceNo))
 	s.renderPayables(w, r)
 }
 
@@ -570,7 +570,7 @@ func (s *Server) postCancelInvoice(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Invoice cancelled and its posting reversed")
+	s.toast(w, "info", s.tr(r).T("toast.invoice_cancelled"))
 	s.renderPayables(w, r)
 }
 

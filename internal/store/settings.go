@@ -27,6 +27,7 @@ const (
 	KeyRequireShift  = "require_shift"
 	KeyAgePromptAge  = "default_min_age"
 	KeyReceiptPrefix = "receipt_prefix"
+	KeyLanguage      = "language"
 )
 
 // Settings is the typed view of the settings table used across the app.
@@ -46,6 +47,7 @@ type Settings struct {
 	RoundCashTo   money.Amount // cash rounding increment, 0 = none
 	RequireShift  bool
 	DefaultMinAge int
+	Language      string // default interface language; a till can override it locally
 
 	raw map[string]string
 }
@@ -145,6 +147,7 @@ func buildSettings(raw map[string]string) Settings {
 		RoundCashTo:   money.Amount(asInt(KeyRoundCash, 0)),
 		RequireShift:  asBool(KeyRequireShift, true),
 		DefaultMinAge: asInt(KeyAgePromptAge, 21),
+		Language:      get(KeyLanguage, "en"),
 		raw:           raw,
 	}
 }

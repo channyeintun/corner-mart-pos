@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>Sign in · {{.Settings.StoreName}}</title>
+  <title>{{t "login.sign_in"}} {{.Settings.StoreName}}</title>
   <link rel="stylesheet" href="/static/css/app.css?v={{.AssetV}}">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%234f46e5'/><text y='68' x='50' text-anchor='middle' font-size='56' font-family='system-ui' font-weight='700' fill='white'>P</text></svg>">
   <script src="/static/js/htmx.min.js?v={{.AssetV}}" defer></script>
@@ -16,7 +16,7 @@
       <div class="login__head">
         <div class="login__mark">{{initials .Settings.StoreName}}</div>
         <h1>{{.Settings.StoreName}}</h1>
-        <p>Sign in to open the register</p>
+        <p>{{t "login.sign_in_to_open_the_register"}}</p>
       </div>
 
       <div class="login__body">
@@ -28,13 +28,13 @@
             <input type="hidden" name="next" value="{{.Next}}">
             <input type="hidden" name="pin" id="pin-value">
 
-            <div class="pindots" id="pin-dots" aria-live="polite" aria-label="PIN entry">
+            <div class="pindots" id="pin-dots" aria-live="polite" aria-label="{{t "login.pin_entry"}}">
               <span></span><span></span><span></span><span></span><span></span><span></span>
             </div>
 
             <div class="keypad">
               {{range $n := until 9}}<button type="button" data-key="{{add $n 1}}">{{add $n 1}}</button>{{end}}
-              <button type="button" data-action="clear">Clear</button>
+              <button type="button" data-action="clear">{{t "common.clear"}}</button>
               <button type="button" data-key="0">0</button>
               <button type="button" data-action="back">⌫</button>
             </div>
@@ -42,7 +42,7 @@
 
           {{if .Staff}}
             <p class="login__switch mt-4">
-              PIN sign-in for:
+              {{t "login.pin_sign_in_for"}}
               {{range $i, $u := .Staff}}{{if $i}}, {{end}}<strong>{{$u.Name}}</strong>{{end}}
             </p>
           {{end}}
@@ -53,20 +53,20 @@
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
             <input type="hidden" name="next" value="{{.Next}}">
             <div class="field">
-              <label for="username">Username</label>
+              <label for="username">{{t "common.username"}}</label>
               <input class="input" id="username" name="username" autocomplete="username" required placeholder=" ">
             </div>
             <div class="field">
-              <label for="password">Password</label>
+              <label for="password">{{t "common.password"}}</label>
               <input class="input" id="password" name="password" type="password" autocomplete="current-password" required placeholder=" ">
             </div>
-            <button class="btn btn--primary btn--lg btn--block" type="submit">Sign in</button>
+            <button class="btn btn--primary btn--lg btn--block" type="submit">{{t "common.sign_in"}}</button>
           </form>
         </div>
 
         <p class="login__switch">
           <button type="button" id="mode-toggle">
-            {{if eq .Mode "password"}}Use a PIN instead{{else}}Sign in with a password{{end}}
+            {{if eq .Mode "password"}}{{t "login.use_a_pin_instead"}}{{else}}{{t "login.sign_in_with_a_password"}}{{end}}
           </button>
         </p>
       </div>

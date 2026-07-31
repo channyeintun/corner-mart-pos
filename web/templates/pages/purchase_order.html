@@ -16,17 +16,17 @@
         {{template "postatus" .PO}}
       </div>
       <p>
-        {{.PO.SupplierName}} · raised {{date .PO.CreatedAt}} by {{.PO.UserName}}
-        {{if .PO.ExpectedAt}} · expected {{date (ptrTime .PO.ExpectedAt)}}{{end}}
+        {{.PO.SupplierName}} {{t "purchase_order.raised_on_by" (date .PO.CreatedAt) .PO.UserName}}
+        {{if .PO.ExpectedAt}} {{t "purchase_order.expected"}} {{date (ptrTime .PO.ExpectedAt)}}{{end}}
       </p>
     </div>
     <span class="spacer"></span>
-    <button class="btn" data-print>{{template "icon" "print"}} Print</button>
+    <button class="btn" data-print>{{template "icon" "print"}} {{t "common.print"}}</button>
     {{if .PO.IsOpen}}
       <button class="btn btn--danger"
               data-confirm="Cancel {{.PO.PONo}}?"
               hx-post="/purchasing/{{.PO.ID}}/cancel"
-              hx-target="#po-detail" hx-select="#po-detail" hx-swap="outerHTML show:none">Cancel order</button>
+              hx-target="#po-detail" hx-select="#po-detail" hx-swap="outerHTML show:none">{{t "purchase_order.cancel_order"}}</button>
     {{end}}
   </div>
 
@@ -38,22 +38,22 @@
 
     <div class="card">
       <div class="card__head">
-        <h3>Order lines</h3>
+        <h3>{{t "purchase_order.order_lines"}}</h3>
         <span class="spacer"></span>
-        <span class="small muted">Order value {{.Settings.Currency}}{{money .PO.Total}}</span>
+        <span class="small muted">{{t "purchase_order.order_value"}} {{.Settings.Currency}}{{money .PO.Total}}</span>
       </div>
       <div class="card__body card__body--flush">
         <div class="tablewrap">
           <table class="table">
             <thead>
               <tr>
-                <th>Product</th>
-                <th class="num">Ordered</th>
-                <th class="num">Received</th>
-                <th class="num">Outstanding</th>
-                <th class="num">Unit cost</th>
-                <th class="num">Line total</th>
-                {{if .PO.IsOpen}}<th class="num">Receiving now</th>{{end}}
+                <th>{{t "common.product"}}</th>
+                <th class="num">{{t "common.ordered"}}</th>
+                <th class="num">{{t "common.received"}}</th>
+                <th class="num">{{t "common.outstanding"}}</th>
+                <th class="num">{{t "common.unit_cost"}}</th>
+                <th class="num">{{t "purchase_order.line_total"}}</th>
+                {{if .PO.IsOpen}}<th class="num">{{t "purchase_order.receiving_now"}}</th>{{end}}
               </tr>
             </thead>
             <tbody>
@@ -61,7 +61,7 @@
                 <tr>
                   <td>
                     <a href="/products/{{.ProductID}}" preload>{{.Name}}</a>
-                    <div class="tiny faint">{{.SKU}} · per {{.Unit}}</div>
+                    <div class="tiny faint">{{.SKU}} {{t "purchase_order.per_unit" .Unit}}</div>
                     <input type="hidden" name="item_id" value="{{.ID}}">
                   </td>
                   <td class="num">{{qty .QtyOrdered}}</td>
@@ -87,13 +87,13 @@
       </div>
       {{if .PO.IsOpen}}
         <div class="card__foot">
-          <span class="small muted">Receiving updates stock and refreshes each product's cost price.</span>
+          <span class="small muted">{{t "purchase_order.receiving_updates_stock_and_refreshes"}}</span>
           <span class="spacer"></span>
-          <button type="submit" class="btn btn--primary">{{template "icon" "check"}} Receive delivery</button>
+          <button type="submit" class="btn btn--primary">{{template "icon" "check"}} {{t "purchase_order.receive_delivery"}}</button>
         </div>
       {{else if .PO.ReceivedAt}}
         <div class="card__foot">
-          <span class="badge" data-tone="ok">Fully received {{date (ptrTime .PO.ReceivedAt)}}</span>
+          <span class="badge" data-tone="ok">{{t "purchase_order.fully_received"}} {{date (ptrTime .PO.ReceivedAt)}}</span>
         </div>
       {{end}}
     </div>

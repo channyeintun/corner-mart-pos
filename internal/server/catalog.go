@@ -68,7 +68,7 @@ func (s *Server) getProducts(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Products"
+	data["Title"] = s.tr(r).T("common.products")
 	data["Nav"] = "products"
 	s.renderPage(w, r, "products", data)
 }
@@ -215,7 +215,7 @@ func (s *Server) postProduct(w http.ResponseWriter, r *http.Request) {
 		action = "created"
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "product "+action, "product", id, product.Name)
-	s.toast(w, "success", product.Name+" "+action)
+	s.toast(w, "success", s.tr(r).T("toast.product_saved", product.Name, action))
 	s.closeModal(w)
 
 	data, err := s.productListData(r)
@@ -238,9 +238,9 @@ func (s *Server) postArchiveProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if active {
-		s.toast(w, "success", "Product restored")
+		s.toast(w, "success", s.tr(r).T("toast.product_restored"))
 	} else {
-		s.toast(w, "info", "Product archived")
+		s.toast(w, "info", s.tr(r).T("toast.product_archived"))
 	}
 	data, err := s.productListData(r)
 	if err != nil {
@@ -267,9 +267,9 @@ func (s *Server) postToggleFavorite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if on {
-		s.toast(w, "success", product.Name+" pinned to the register")
+		s.toast(w, "success", s.tr(r).T("toast.product_pinned", product.Name))
 	} else {
-		s.toast(w, "info", product.Name+" unpinned")
+		s.toast(w, "info", s.tr(r).T("toast.product_unpinned", product.Name))
 	}
 	s.renderFragment(w, r, "products", "favorite_button", map[string]any{"Product": product})
 }
@@ -294,7 +294,7 @@ func (s *Server) postAddBarcode(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Barcode added")
+	s.toast(w, "success", s.tr(r).T("toast.barcode_added"))
 	s.renderBarcodeList(w, r, productID)
 }
 
@@ -308,7 +308,7 @@ func (s *Server) postDeleteBarcode(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Barcode removed")
+	s.toast(w, "info", s.tr(r).T("toast.barcode_removed"))
 	s.renderBarcodeList(w, r, productID)
 }
 
@@ -345,7 +345,7 @@ func (s *Server) getCategories(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Categories"
+	data["Title"] = s.tr(r).T("common.categories")
 	data["Nav"] = "products"
 	s.renderPage(w, r, "categories", data)
 }
@@ -370,7 +370,7 @@ func (s *Server) postCategory(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Category saved")
+	s.toast(w, "success", s.tr(r).T("toast.category_saved"))
 	s.closeModal(w)
 
 	data, err := s.categoryData(r)
@@ -390,7 +390,7 @@ func (s *Server) postDeleteCategory(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Category deleted")
+	s.toast(w, "info", s.tr(r).T("toast.category_deleted"))
 	data, err := s.categoryData(r)
 	if err != nil {
 		s.fail(w, r, err)
@@ -415,7 +415,7 @@ func (s *Server) getSuppliers(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Suppliers"
+	data["Title"] = s.tr(r).T("common.suppliers")
 	data["Nav"] = "products"
 	s.renderPage(w, r, "suppliers", data)
 }
@@ -439,7 +439,7 @@ func (s *Server) postSupplier(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Supplier saved")
+	s.toast(w, "success", s.tr(r).T("toast.supplier_saved"))
 	s.closeModal(w)
 
 	data, err := s.supplierData(r)
@@ -459,7 +459,7 @@ func (s *Server) postDeleteSupplier(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Supplier deleted")
+	s.toast(w, "info", s.tr(r).T("toast.supplier_deleted"))
 	data, err := s.supplierData(r)
 	if err != nil {
 		s.fail(w, r, err)

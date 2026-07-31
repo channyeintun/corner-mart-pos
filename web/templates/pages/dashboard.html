@@ -1,15 +1,15 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Dashboard">
+  <div class="page" data-page-title="{{t "dashboard.dashboard"}}">
     <div class="page__head">
       <div>
-        <h2>Good {{if lt .Now.Hour 12}}morning{{else if lt .Now.Hour 18}}afternoon{{else}}evening{{end}}, {{firstName .User.Name}}</h2>
+        <h2>{{t "dashboard.good"}} {{if lt .Now.Hour 12}}{{t "dashboard.morning"}}{{else if lt .Now.Hour 18}}{{t "dashboard.afternoon"}}{{else}}{{t "dashboard.evening"}}{{end}}, {{firstName .User.Name}}</h2>
         <p>{{date .Now}} · {{.Settings.StoreName}}</p>
       </div>
       <span class="spacer"></span>
       <div class="row row--tight">
-        <a class="btn" href="/reports" preload>{{template "icon" "chart"}} Reports</a>
-        <a class="btn btn--primary" href="/register" preload>{{template "icon" "scan"}} Open register</a>
+        <a class="btn" href="/reports" preload>{{template "icon" "chart"}} {{t "common.reports"}}</a>
+        <a class="btn btn--primary" href="/register" preload>{{template "icon" "scan"}} {{t "dashboard.open_register"}}</a>
       </div>
     </div>
 
@@ -18,10 +18,10 @@
     <div class="grid grid--2">
       <div class="card">
         <div class="card__head">
-          <h3>Top sellers</h3>
-          <span class="small muted">last 7 days</span>
+          <h3>{{t "dashboard.top_sellers"}}</h3>
+          <span class="small muted">{{t "dashboard.last_7_days"}}</span>
           <span class="spacer"></span>
-          <a class="btn btn--ghost btn--sm" href="/reports?report=products&period=7d" preload>All products</a>
+          <a class="btn btn--ghost btn--sm" href="/reports?report=products&period=7d" preload>{{t "dashboard.all_products"}}</a>
         </div>
         <div class="card__body">
           {{if .Board.TopProducts}}
@@ -37,20 +37,20 @@
                 </div>
                 <div class="rankrow__value">
                   {{$.Settings.Currency}}{{money $row.Revenue}}
-                  <small>{{qty $row.Qty}} sold</small>
+                  <small>{{t "dashboard.n_sold" (qty $row.Qty)}}</small>
                 </div>
               </div>
             {{end}}
           {{else}}
-            {{template "empty" dict "Icon" "🧾" "Title" "No sales yet" "Body" "Ring up a sale and the top sellers will appear here."}}
+            {{template "empty" dict "Icon" "🧾" "Title" (t "dashboard.no_sales_yet") "Body" (t "dashboard.ring_up_a_sale_and_the_top_sellers_will")}}
           {{end}}
         </div>
       </div>
 
       <div class="card">
         <div class="card__head">
-          <h3>Sales by category</h3>
-          <span class="small muted">last 7 days</span>
+          <h3>{{t "dashboard.sales_by_category"}}</h3>
+          <span class="small muted">{{t "dashboard.last_7_days"}}</span>
         </div>
         <div class="card__body">
           {{if .Board.Categories}}
@@ -70,7 +70,7 @@
               </div>
             {{end}}
           {{else}}
-            {{template "empty" dict "Icon" "📊" "Title" "Nothing to break down yet"}}
+            {{template "empty" dict "Icon" "📊" "Title" (t "dashboard.nothing_to_break_down_yet")}}
           {{end}}
         </div>
       </div>
@@ -79,9 +79,9 @@
     <div class="grid grid--2">
       <div class="card">
         <div class="card__head">
-          <h3>Needs reordering</h3>
+          <h3>{{t "common.needs_reordering"}}</h3>
           <span class="spacer"></span>
-          <a class="btn btn--ghost btn--sm" href="/inventory?stock=low" preload>Inventory</a>
+          <a class="btn btn--ghost btn--sm" href="/inventory?stock=low" preload>{{t "common.inventory"}}</a>
         </div>
         <div class="card__body card__body--flush">
           {{if .Board.LowStock}}
@@ -100,23 +100,23 @@
                         </div>
                       </td>
                       <td class="num shrink">{{template "stockbadge" .}}</td>
-                      <td class="num shrink faint tiny">reorder at {{qty .ReorderLevel}}</td>
+                      <td class="num shrink faint tiny">{{t "dashboard.reorder_at"}} {{qty .ReorderLevel}}</td>
                     </tr>
                   {{end}}
                 </tbody>
               </table>
             </div>
           {{else}}
-            {{template "empty" dict "Icon" "✅" "Title" "Everything is in stock" "Body" "No products have fallen to their reorder level."}}
+            {{template "empty" dict "Icon" "✅" "Title" (t "dashboard.everything_is_in_stock") "Body" (t "dashboard.no_products_have_fallen_to_their_reorder")}}
           {{end}}
         </div>
       </div>
 
       <div class="card">
         <div class="card__head">
-          <h3>Recent sales</h3>
+          <h3>{{t "dashboard.recent_sales"}}</h3>
           <span class="spacer"></span>
-          <a class="btn btn--ghost btn--sm" href="/sales" preload>All sales</a>
+          <a class="btn btn--ghost btn--sm" href="/sales" preload>{{t "dashboard.all_sales"}}</a>
         </div>
         <div class="card__body card__body--flush">
           {{if .Board.RecentSales}}
@@ -136,7 +136,7 @@
               </table>
             </div>
           {{else}}
-            {{template "empty" dict "Icon" "🛎️" "Title" "No sales recorded yet"}}
+            {{template "empty" dict "Icon" "🛎️" "Title" (t "dashboard.no_sales_recorded_yet")}}
           {{end}}
         </div>
       </div>
@@ -156,7 +156,7 @@
 
   <div class="grid grid--stats">
     <div class="stat" data-tone="money">
-      <span class="stat__label">Sales today</span>
+      <span class="stat__label">{{t "dashboard.sales_today"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Board.Today.Sales}}</span>
       <span class="stat__meta">
         {{if gt .Board.SalesDelta 0.5}}
@@ -164,40 +164,40 @@
         {{else if lt .Board.SalesDelta -0.5}}
           <span class="delta" data-dir="down">▼ {{pct .Board.SalesDelta}}</span>
         {{else}}
-          <span class="delta" data-dir="flat">■ flat</span>
+          <span class="delta" data-dir="flat">{{t "dashboard.flat"}}</span>
         {{end}}
-        vs yesterday
+        {{t "dashboard.vs_yesterday"}}
       </span>
     </div>
 
     <div class="stat">
-      <span class="stat__label">Transactions</span>
+      <span class="stat__label">{{t "dashboard.transactions"}}</span>
       <span class="stat__value">{{.Board.Today.Count}}</span>
-      <span class="stat__meta">Average basket {{.Settings.Currency}}{{money .Board.Today.AvgBasket}}</span>
+      <span class="stat__meta">{{t "common.average_basket"}} {{.Settings.Currency}}{{money .Board.Today.AvgBasket}}</span>
     </div>
 
     <div class="stat" data-tone="info">
-      <span class="stat__label">Gross profit</span>
+      <span class="stat__label">{{t "common.gross_profit"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Board.Today.Profit}}</span>
-      <span class="stat__meta">{{pct .Board.Today.MarginPct}} margin · {{qty .Board.Today.Items}} items sold</span>
+      <span class="stat__meta">{{t "dashboard.margin_and_items" (pct .Board.Today.MarginPct) (qty .Board.Today.Items)}}</span>
     </div>
 
     <div class="stat" data-tone="{{if gt .Board.Inventory.OutOfStock 0}}danger{{else if gt .Board.Inventory.LowStock 0}}warn{{else}}money{{end}}">
-      <span class="stat__label">Stock on hand</span>
+      <span class="stat__label">{{t "dashboard.stock_on_hand"}}</span>
       <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Board.Inventory.AtCost}}</span>
       <span class="stat__meta">
-        {{.Board.Inventory.SKUs}} SKUs ·
-        {{if gt .Board.Inventory.LowStock 0}}{{.Board.Inventory.LowStock}} low{{else}}all stocked{{end}}
+        {{.Board.Inventory.SKUs}} {{t "dashboard.skus"}}
+        {{if gt .Board.Inventory.LowStock 0}}{{t "dashboard.n_low" .Board.Inventory.LowStock}}{{else}}{{t "dashboard.all_stocked"}}{{end}}
       </span>
     </div>
   </div>
 
   <div class="card">
     <div class="card__head">
-      <h3>Today by the hour</h3>
+      <h3>{{t "dashboard.today_by_the_hour"}}</h3>
       <span class="spacer"></span>
-      {{if .Board.PeakHour}}<span class="badge" data-tone="accent">Peak {{.Board.PeakHour}}</span>{{end}}
-      <span class="small muted">Week {{.Settings.Currency}}{{money .Board.Week.Sales}} · Month {{.Settings.Currency}}{{money .Board.Month.Sales}}</span>
+      {{if .Board.PeakHour}}<span class="badge" data-tone="accent">{{t "dashboard.peak"}} {{.Board.PeakHour}}</span>{{end}}
+      <span class="small muted">{{t "dashboard.week"}} {{.Settings.Currency}}{{money .Board.Week.Sales}} {{t "dashboard.month"}} {{.Settings.Currency}}{{money .Board.Month.Sales}}</span>
     </div>
     <div class="card__body">
       {{if .Board.Hourly}}
@@ -214,7 +214,7 @@
           <span>{{(index .Board.Hourly (sub (len .Board.Hourly) 1)).Label}}</span>
         </div>
       {{else}}
-        {{template "empty" dict "Icon" "⏱️" "Title" "No sales yet today" "Body" "The hourly chart fills in as sales come through the till."}}
+        {{template "empty" dict "Icon" "⏱️" "Title" (t "dashboard.no_sales_yet_today") "Body" (t "dashboard.the_hourly_chart_fills_in_as_sales_come")}}
       {{end}}
     </div>
   </div>

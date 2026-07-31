@@ -1,25 +1,25 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Categories">
+  <div class="page" data-page-title="{{t "common.categories"}}">
     <div class="page__head">
       <div>
-        <h2>Categories</h2>
-        <p>Grouping drives the register tabs and every sales breakdown.</p>
+        <h2>{{t "common.categories"}}</h2>
+        <p>{{t "categories.grouping_drives_the_register_tabs_and"}}</p>
       </div>
       <span class="spacer"></span>
-      <a class="btn" href="/products" preload>{{template "icon" "arrow-left"}} Products</a>
+      <a class="btn" href="/products" preload>{{template "icon" "arrow-left"}} {{t "common.products"}}</a>
     </div>
 
     <div class="grid grid--list">
       <div class="card">
-        <div class="card__head"><h3>All categories</h3></div>
+        <div class="card__head"><h3>{{t "common.all_categories"}}</h3></div>
         <div class="card__body card__body--flush">
           {{template "category_list" .}}
         </div>
       </div>
 
       <div class="card">
-        <div class="card__head"><h3>Add a category</h3></div>
+        <div class="card__head"><h3>{{t "categories.add_a_category"}}</h3></div>
         <div class="card__body">
           <form class="col"
                 hx-post="/categories"
@@ -28,24 +28,24 @@
             <input type="hidden" name="_csrf" value="{{.CSRF}}">
             <div class="formgrid formgrid--tight">
               <div class="field span-2">
-                <label for="c-name">Name</label>
-                <input class="input" id="c-name" name="name" required placeholder="e.g. Frozen">
+                <label for="c-name">{{t "common.name"}}</label>
+                <input class="input" id="c-name" name="name" required placeholder="{{t "categories.eg_frozen"}}">
               </div>
               <div class="field">
-                <label for="c-icon">Icon</label>
+                <label for="c-icon">{{t "categories.icon"}}</label>
                 <input class="input" id="c-icon" name="icon" maxlength="4" placeholder="🧊">
               </div>
               <div class="field">
-                <label for="c-color">Colour</label>
+                <label for="c-color">{{t "categories.colour"}}</label>
                 <input class="input" id="c-color" name="color" type="color" value="#6366f1" style="padding: 0.2rem; height: 2.25rem" placeholder=" ">
               </div>
               <div class="field">
-                <label for="c-sort">Sort order</label>
+                <label for="c-sort">{{t "common.sort_order"}}</label>
                 <input class="input" id="c-sort" name="sort_order" inputmode="numeric" value="99" placeholder=" ">
               </div>
             </div>
-            <label class="check"><input type="checkbox" name="is_active" value="1" checked> Active</label>
-            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add category</button>
+            <label class="check"><input type="checkbox" name="is_active" value="1" checked> {{t "common.active"}}</label>
+            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} {{t "categories.add_category"}}</button>
           </form>
         </div>
       </div>
@@ -59,7 +59,7 @@
   {{if .Categories}}
     <div class="tablewrap">
       <table class="table">
-        <thead><tr><th>Category</th><th class="num">Products</th><th class="num">Order</th><th class="shrink"></th></tr></thead>
+        <thead><tr><th>{{t "common.category"}}</th><th class="num">{{t "common.products"}}</th><th class="num">{{t "common.order"}}</th><th class="shrink"></th></tr></thead>
         <tbody>
           {{range .Categories}}
             <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
@@ -73,7 +73,7 @@
                   <input class="input" name="icon" value="{{.Icon}}" maxlength="4" style="width: 3.2rem; text-align: center">
                   <input class="input" name="color" type="color" value="{{.Color}}" style="width: 2.6rem; padding: 0.2rem">
                   <input class="input" name="name" value="{{.Name}}" style="min-width: 8rem">
-                  <label class="check" title="Active"><input type="checkbox" name="is_active" value="1" {{if .IsActive}}checked{{end}}></label>
+                  <label class="check" title="{{t "common.active"}}"><input type="checkbox" name="is_active" value="1" {{if .IsActive}}checked{{end}}></label>
                 </form>
               </td>
               <td class="num">{{.ProductCount}}</td>
@@ -92,7 +92,7 @@
       </table>
     </div>
   {{else}}
-    {{template "empty" dict "Icon" "🗂️" "Title" "No categories yet"}}
+    {{template "empty" dict "Icon" "🗂️" "Title" (t "categories.no_categories_yet")}}
   {{end}}
 </div>
 {{end}}

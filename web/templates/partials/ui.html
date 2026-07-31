@@ -18,28 +18,28 @@
 
 {{define "stockbadge"}}
 {{- $state := .StockState -}}
-{{- if eq $state "untracked"}}<span class="badge">Not tracked</span>
-{{- else if eq $state "out"}}<span class="badge" data-tone="out">Out of stock</span>
-{{- else if eq $state "low"}}<span class="badge" data-tone="low">Low · {{qty .StockQty}}</span>
+{{- if eq $state "untracked"}}<span class="badge">{{t "ui.not_tracked"}}</span>
+{{- else if eq $state "out"}}<span class="badge" data-tone="out">{{t "common.out_of_stock"}}</span>
+{{- else if eq $state "low"}}<span class="badge" data-tone="low">{{t "ui.low"}} {{qty .StockQty}}</span>
 {{- else}}<span class="badge" data-tone="ok">{{qty .StockQty}} {{.Unit}}</span>
 {{- end}}
 {{end}}
 
 {{define "salestatus"}}
-{{- if eq .Status "completed"}}<span class="badge" data-tone="ok">Completed</span>
-{{- else if eq .Status "voided"}}<span class="badge" data-tone="out">Voided</span>
-{{- else if eq .Status "refunded"}}<span class="badge" data-tone="low">Refunded</span>
-{{- else if eq .Status "partial_refund"}}<span class="badge" data-tone="low">Part refund</span>
-{{- else}}<span class="badge" data-tone="info">Held</span>
+{{- if eq .Status "completed"}}<span class="badge" data-tone="ok">{{t "common.completed"}}</span>
+{{- else if eq .Status "voided"}}<span class="badge" data-tone="out">{{t "common.voided"}}</span>
+{{- else if eq .Status "refunded"}}<span class="badge" data-tone="low">{{t "common.refunded"}}</span>
+{{- else if eq .Status "partial_refund"}}<span class="badge" data-tone="low">{{t "ui.part_refund"}}</span>
+{{- else}}<span class="badge" data-tone="info">{{t "ui.held"}}</span>
 {{- end}}
 {{end}}
 
 {{define "postatus"}}
-{{- if eq .Status "received"}}<span class="badge" data-tone="ok">Received</span>
-{{- else if eq .Status "partial"}}<span class="badge" data-tone="low">Part received</span>
-{{- else if eq .Status "cancelled"}}<span class="badge" data-tone="out">Cancelled</span>
-{{- else if eq .Status "ordered"}}<span class="badge" data-tone="info">Ordered</span>
-{{- else}}<span class="badge">Draft</span>
+{{- if eq .Status "received"}}<span class="badge" data-tone="ok">{{t "common.received"}}</span>
+{{- else if eq .Status "partial"}}<span class="badge" data-tone="low">{{t "ui.part_received"}}</span>
+{{- else if eq .Status "cancelled"}}<span class="badge" data-tone="out">{{t "common.cancelled"}}</span>
+{{- else if eq .Status "ordered"}}<span class="badge" data-tone="info">{{t "common.ordered"}}</span>
+{{- else}}<span class="badge">{{t "ui.draft"}}</span>
 {{- end}}
 {{end}}
 
@@ -47,7 +47,7 @@
 {{define "pager"}}
 {{if gt .Pages 1}}
 <div class="card__foot">
-  <span class="small muted">Page {{.Page}} of {{.Pages}} · {{.Total}} {{.Noun}}</span>
+  <span class="small muted">{{t "ui.page"}} {{t "ui.page_x_of_y" .Page .Pages}} · {{.Total}} {{.Noun}}</span>
   <span class="spacer"></span>
   <button type="button" class="btn btn--sm"
           {{if not .HasPrev}}disabled{{end}}
@@ -56,7 +56,7 @@
           hx-select="{{.Target}}"
           hx-swap="outerHTML show:none"
           hx-push-url="{{.PageURL}}?{{.QueryString}}&page={{sub .Page 1}}">
-    {{template "icon" "arrow-left"}} Previous
+    {{template "icon" "arrow-left"}} {{t "ui.previous"}}
   </button>
   <button type="button" class="btn btn--sm"
           {{if not .HasNext}}disabled{{end}}
@@ -65,7 +65,7 @@
           hx-select="{{.Target}}"
           hx-swap="outerHTML show:none"
           hx-push-url="{{.PageURL}}?{{.QueryString}}&page={{add .Page 1}}">
-    Next {{template "icon" "arrow-right"}}
+    {{t "ui.next"}} {{template "icon" "arrow-right"}}
   </button>
 </div>
 {{end}}
@@ -79,7 +79,7 @@
       <h3 id="modal-title">{{.Title}}</h3>
       {{if .Subtitle}}<span class="small muted">{{.Subtitle}}</span>{{end}}
       <span class="spacer"></span>
-      <button type="button" class="btn btn--ghost btn--icon btn--sm" data-close-modal aria-label="Close">
+      <button type="button" class="btn btn--ghost btn--icon btn--sm" data-close-modal aria-label="{{t "common.close"}}">
         {{template "icon" "x"}}
       </button>
     </div>

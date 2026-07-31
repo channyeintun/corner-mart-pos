@@ -6,45 +6,45 @@
         <div class="row row--tight">
           <a href="/products" class="btn btn--ghost btn--icon btn--sm" preload>{{template "icon" "arrow-left"}}</a>
           <h2>{{.Product.Emoji}} {{.Product.Name}}</h2>
-          {{if not .Product.IsActive}}<span class="badge">Archived</span>{{end}}
-          {{if .Product.IsAgeRestricted}}<span class="badge" data-tone="low">{{.Product.MinAge}}+ ID check</span>{{end}}
+          {{if not .Product.IsActive}}<span class="badge">{{t "common.archived"}}</span>{{end}}
+          {{if .Product.IsAgeRestricted}}<span class="badge" data-tone="low">{{.Product.MinAge}}{{t "product_detail.id_check"}}</span>{{end}}
         </div>
         <p>{{.Product.SKU}}{{if .Product.Barcode}} · {{.Product.Barcode}}{{end}}{{if .Product.CategoryName}} · {{.Product.CategoryName}}{{end}}</p>
       </div>
       <span class="spacer"></span>
       {{if .User.IsManager}}
         <button class="btn btn--primary" hx-get="/products/{{.Product.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
-          {{template "icon" "edit"}} Edit
+          {{template "icon" "edit"}} {{t "common.edit"}}
         </button>
       {{end}}
     </div>
 
     <div class="grid grid--stats">
-      <div class="stat"><span class="stat__label">Retail price</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Price}}</span><span class="stat__meta">{{if .Product.TaxRateName}}{{.Product.TaxRateName}}{{else}}No tax{{end}}</span></div>
-      <div class="stat" data-tone="info"><span class="stat__label">Cost</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Cost}}</span><span class="stat__meta">{{if .Product.SupplierName}}{{.Product.SupplierName}}{{else}}No supplier{{end}}</span></div>
-      <div class="stat" data-tone="money"><span class="stat__label">Margin</span><span class="stat__value">{{pct .Product.MarginPct}}</span><span class="stat__meta">{{.Settings.Currency}}{{money .Product.Margin}} per {{.Product.Unit}}</span></div>
+      <div class="stat"><span class="stat__label">{{t "common.retail_price"}}</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Price}}</span><span class="stat__meta">{{if .Product.TaxRateName}}{{.Product.TaxRateName}}{{else}}{{t "common.no_tax"}}{{end}}</span></div>
+      <div class="stat" data-tone="info"><span class="stat__label">{{t "common.cost"}}</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Cost}}</span><span class="stat__meta">{{if .Product.SupplierName}}{{.Product.SupplierName}}{{else}}{{t "product_detail.no_supplier"}}{{end}}</span></div>
+      <div class="stat" data-tone="money"><span class="stat__label">{{t "common.margin_2"}}</span><span class="stat__value">{{pct .Product.MarginPct}}</span><span class="stat__meta">{{t "product_detail.margin_per_unit" (printf "%s%s" .Settings.Currency (money .Product.Margin)) .Product.Unit}}</span></div>
       <div class="stat" data-tone="{{if .Product.IsOutOfStock}}danger{{else if .Product.IsLowStock}}warn{{else}}money{{end}}">
-        <span class="stat__label">On hand</span>
+        <span class="stat__label">{{t "common.on_hand"}}</span>
         <span class="stat__value">{{qty .Product.StockQty}}</span>
-        <span class="stat__meta">{{.Settings.Currency}}{{money .Product.StockValue}} at cost{{if .Product.ReorderLevel}} · reorder at {{qty .Product.ReorderLevel}}{{end}}</span>
+        <span class="stat__meta">{{t "product_detail.n_at_cost" (printf "%s%s" .Settings.Currency (money .Product.StockValue))}}{{if .Product.ReorderLevel}} {{t "product_detail.reorder_at"}} {{qty .Product.ReorderLevel}}{{end}}</span>
       </div>
     </div>
 
     <div class="grid grid--2">
       <div class="card">
-        <div class="card__head"><h3>Pack barcodes</h3></div>
+        <div class="card__head"><h3>{{t "product_detail.pack_barcodes"}}</h3></div>
         <div class="card__body">
-          <p class="small muted">A multi-buy pack often has its own barcode. Map it here and one scan adds the right number of units.</p>
+          <p class="small muted">{{t "product_detail.a_multi_buy_pack_often_has_its_own"}}</p>
           {{template "barcode_list" .}}
           {{if .User.IsManager}}
             <form class="toolbar mt-3"
                   hx-post="/products/{{.Product.ID}}/barcodes"
                   hx-target="#barcode-list" hx-select="#barcode-list" hx-swap="outerHTML show:none">
               <input type="hidden" name="_csrf" value="{{.CSRF}}">
-              <input class="input grow" name="barcode" placeholder="Barcode" inputmode="numeric" required>
-              <input class="input" name="qty" placeholder="Units" value="6" style="width: 5rem" inputmode="decimal">
-              <input class="input" name="label" placeholder="Label" style="width: 8rem">
-              <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add</button>
+              <input class="input grow" name="barcode" placeholder="{{t "common.barcode"}}" inputmode="numeric" required>
+              <input class="input" name="qty" placeholder="{{t "common.units"}}" value="6" style="width: 5rem" inputmode="decimal">
+              <input class="input" name="label" placeholder="{{t "common.label"}}" style="width: 8rem">
+              <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} {{t "common.add"}}</button>
             </form>
           {{end}}
         </div>
@@ -52,15 +52,15 @@
 
       <div class="card">
         <div class="card__head">
-          <h3>Stock movements</h3>
+          <h3>{{t "common.stock_movements"}}</h3>
           <span class="spacer"></span>
-          <a class="btn btn--ghost btn--sm" href="/inventory/movements?product={{.Product.ID}}" preload>Full ledger</a>
+          <a class="btn btn--ghost btn--sm" href="/inventory/movements?product={{.Product.ID}}" preload>{{t "product_detail.full_ledger"}}</a>
         </div>
         <div class="card__body card__body--flush">
           {{if .Movements}}
             <div class="tablewrap">
               <table class="table">
-                <thead><tr><th>When</th><th>Type</th><th class="num">Change</th><th class="num">Balance</th><th>Note</th></tr></thead>
+                <thead><tr><th>{{t "common.when"}}</th><th>{{t "common.type"}}</th><th class="num">{{t "common.change"}}</th><th class="num">{{t "common.balance"}}</th><th>{{t "common.note"}}</th></tr></thead>
                 <tbody>
                   {{range .Movements}}
                     <tr>
@@ -75,7 +75,7 @@
               </table>
             </div>
           {{else}}
-            {{template "empty" dict "Icon" "📋" "Title" "No movements yet"}}
+            {{template "empty" dict "Icon" "📋" "Title" (t "product_detail.no_movements_yet")}}
           {{end}}
         </div>
       </div>
@@ -89,7 +89,7 @@
   {{if .Barcodes}}
     <div class="tablewrap">
       <table class="table">
-        <thead><tr><th>Barcode</th><th>Units</th><th>Label</th><th class="shrink"></th></tr></thead>
+        <thead><tr><th>{{t "common.barcode"}}</th><th>{{t "common.units"}}</th><th>{{t "common.label"}}</th><th class="shrink"></th></tr></thead>
         <tbody>
           {{range .Barcodes}}
             <tr>
@@ -109,7 +109,7 @@
       </table>
     </div>
   {{else}}
-    <p class="small faint mt-2">Only the main barcode is mapped.</p>
+    <p class="small faint mt-2">{{t "product_detail.only_the_main_barcode_is_mapped"}}</p>
   {{end}}
 </div>
 {{end}}

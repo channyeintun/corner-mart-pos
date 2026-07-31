@@ -2,8 +2,12 @@ package server
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
+	"time"
 
+	"github.com/channyeintun/pos/internal/i18n"
 	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
 	"github.com/channyeintun/pos/internal/store"
@@ -36,7 +40,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Settings"
+	data["Title"] = s.tr(r).T("common.settings")
 	data["Nav"] = "settings"
 	s.renderPage(w, r, "settings", data)
 }
@@ -61,6 +65,14 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 		store.KeyRequireShift:  strconv.FormatBool(formBool(r, "require_shift")),
 		store.KeyLoyaltyRate:   formString(r, "loyalty_points_per_unit"),
 		store.KeyAgePromptAge:  formString(r, "default_min_age"),
+		store.KeyLanguage:      formString(r, "language"),
+	}
+	// An unrecognised tag would silently disable the store default, so pin it
+	// to something we actually ship.
+	if loc, ok := i18n.Parse(values[store.KeyLanguage]); ok {
+		values[store.KeyLanguage] = string(loc)
+	} else {
+		values[store.KeyLanguage] = string(i18n.Default)
 	}
 	if values[store.KeyCurrency] == "" {
 		values[store.KeyCurrency] = "$"
@@ -74,7 +86,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "settings updated", "settings", 0, "")
-	s.toast(w, "success", "Settings saved")
+	s.toast(w, "success", s.tr(r).T("toast.settings_saved"))
 
 	// Re-render the shell's store name alongside the form.
 	data, err := s.settingsData(r)
@@ -105,7 +117,7 @@ func (s *Server) postTaxRate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Tax rate saved")
+	s.toast(w, "success", s.tr(r).T("toast.tax_rate_saved"))
 	s.closeModal(w)
 	s.renderSettingsState(w, r)
 }
@@ -119,7 +131,7 @@ func (s *Server) postDeleteTaxRate(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Tax rate removed")
+	s.toast(w, "info", s.tr(r).T("toast.tax_rate_removed"))
 	s.renderSettingsState(w, r)
 }
 
@@ -140,7 +152,7 @@ func (s *Server) postPaymentMethod(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Payment method saved")
+	s.toast(w, "success", s.tr(r).T("toast.payment_method_saved"))
 	s.closeModal(w)
 	s.renderSettingsState(w, r)
 }
@@ -154,7 +166,7 @@ func (s *Server) postDeletePaymentMethod(w http.ResponseWriter, r *http.Request)
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Payment method removed")
+	s.toast(w, "info", s.tr(r).T("toast.payment_method_removed"))
 	s.renderSettingsState(w, r)
 }
 
@@ -169,7 +181,7 @@ func (s *Server) postSeedDemo(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "success", "Starter catalogue loaded")
+	s.toast(w, "success", s.tr(r).T("toast.starter_catalogue_loaded"))
 	w.Header().Set("HX-Redirect", "/products")
 	w.WriteHeader(http.StatusOK)
 }
@@ -199,7 +211,7 @@ func (s *Server) getStaff(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Staff"
+	data["Title"] = s.tr(r).T("common.staff")
 	data["Nav"] = "settings"
 	s.renderPage(w, r, "staff", data)
 }
@@ -227,14 +239,14 @@ func (s *Server) postStaff(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.store.Audit(r.Context(), currentUser(r).ID, "staff created", "user", user.ID, user.Name)
-		s.toast(w, "success", user.Name+" added")
+		s.toast(w, "success", s.tr(r).T("toast.staff_added", user.Name))
 	} else {
 		if err := s.store.UpdateUser(r.Context(), id, in); err != nil {
 			s.fail(w, r, err)
 			return
 		}
 		s.store.Audit(r.Context(), currentUser(r).ID, "staff updated", "user", id, in.Name)
-		s.toast(w, "success", in.Name+" updated")
+		s.toast(w, "success", s.tr(r).T("toast.staff_updated", in.Name))
 	}
 	s.closeModal(w)
 
@@ -258,9 +270,9 @@ func (s *Server) postStaffActive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if active {
-		s.toast(w, "success", "Account reactivated")
+		s.toast(w, "success", s.tr(r).T("toast.account_reactivated"))
 	} else {
-		s.toast(w, "info", "Account deactivated")
+		s.toast(w, "info", s.tr(r).T("toast.account_deactivated"))
 	}
 	data, err := s.staffData(r)
 	if err != nil {
@@ -290,7 +302,7 @@ func (s *Server) getCustomers(w http.ResponseWriter, r *http.Request) {
 		s.renderFragment(w, r, "customers", "customer_list", data)
 		return
 	}
-	data["Title"] = "Customers"
+	data["Title"] = s.tr(r).T("customers.customers")
 	data["Nav"] = "customers"
 	s.renderPage(w, r, "customers", data)
 }
@@ -319,7 +331,7 @@ func (s *Server) postCustomer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.toast(w, "success", customer.Name+" saved")
+	s.toast(w, "success", s.tr(r).T("toast.customer_saved", customer.Name))
 	s.closeModal(w)
 
 	data, err := s.customerData(r)
@@ -339,11 +351,55 @@ func (s *Server) postDeleteCustomer(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", "Customer removed")
+	s.toast(w, "info", s.tr(r).T("toast.customer_removed"))
 	data, err := s.customerData(r)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	s.renderFragment(w, r, "customers", "customer_list", data)
+}
+
+// postLanguage switches the interface language for this browser only.
+//
+// It is a cookie rather than a user or store setting because the till, the
+// office laptop, and the owner's phone can reasonably want different languages
+// against the same shop — and because a cashier changing it mid-shift should
+// not rewrite configuration for everyone.
+func (s *Server) postLanguage(w http.ResponseWriter, r *http.Request) {
+	loc, ok := i18n.Parse(r.PathValue("locale"))
+	if !ok {
+		http.Error(w, s.tr(r).T("error.unknown_language"), http.StatusBadRequest)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     i18n.CookieName,
+		Value:    string(loc),
+		Path:     "/",
+		HttpOnly: false, // read by the client only to mark the active choice
+		Secure:   s.cfg.SecureCookies,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   int((365 * 24 * time.Hour).Seconds()),
+	})
+	// A language change rewrites every string on the page, so reload rather
+	// than trying to swap fragments into a shell still in the old language.
+	back := r.Header.Get("HX-Current-URL")
+	if back == "" {
+		back = r.Referer()
+	}
+	if u, err := url.Parse(back); err == nil && u.Path != "" {
+		back = u.Path
+		if u.RawQuery != "" {
+			back += "?" + u.RawQuery
+		}
+	}
+	if !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") {
+		back = "/"
+	}
+	if isHTMX(r) {
+		w.Header().Set("HX-Redirect", back)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }

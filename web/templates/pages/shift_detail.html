@@ -1,68 +1,68 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Shift report">
+  <div class="page" data-page-title="{{t "shift_detail.shift_report"}}">
     <div class="page__head">
       <div>
         <div class="row row--tight">
           <a href="/shifts" class="btn btn--ghost btn--icon btn--sm" preload>{{template "icon" "arrow-left"}}</a>
           <h2>{{.Shift.UserName}}</h2>
-          {{if .Shift.IsOpen}}<span class="badge" data-tone="ok">Open</span>{{else}}<span class="badge">Closed</span>{{end}}
+          {{if .Shift.IsOpen}}<span class="badge" data-tone="ok">{{t "common.open"}}</span>{{else}}<span class="badge">{{t "common.closed"}}</span>{{end}}
         </div>
         <p>
           {{datetime .Shift.OpenedAt}}
           {{if .Shift.ClosedAt}} → {{datetime (ptrTime .Shift.ClosedAt)}}{{end}}
-          · ran {{dur .Shift.Duration}}
+          {{t "shift_detail.ran"}} {{dur .Shift.Duration}}
         </p>
       </div>
       <span class="spacer"></span>
-      <button class="btn" data-print>{{template "icon" "print"}} Print</button>
+      <button class="btn" data-print>{{template "icon" "print"}} {{t "common.print"}}</button>
     </div>
 
     <div class="grid grid--stats">
       <div class="stat" data-tone="money">
-        <span class="stat__label">Sales</span>
+        <span class="stat__label">{{t "common.sales"}}</span>
         <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Shift.SalesTotal}}</span>
-        <span class="stat__meta">{{.Shift.SaleCount}} transactions</span>
+        <span class="stat__meta">{{t "shift_detail.n_transactions" .Shift.SaleCount}}</span>
       </div>
       <div class="stat">
-        <span class="stat__label">Expected in drawer</span>
+        <span class="stat__label">{{t "common.expected_in_drawer"}}</span>
         <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Shift.ExpectedCash}}</span>
-        <span class="stat__meta">Float {{.Settings.Currency}}{{money .Shift.OpeningFloat}}</span>
+        <span class="stat__meta">{{t "shift_detail.float"}} {{.Settings.Currency}}{{money .Shift.OpeningFloat}}</span>
       </div>
       <div class="stat" data-tone="info">
-        <span class="stat__label">Counted</span>
+        <span class="stat__label">{{t "common.counted"}}</span>
         <span class="stat__value"><small>{{.Settings.Currency}}</small>{{if .Shift.IsOpen}}—{{else}}{{money .Shift.CountedCash}}{{end}}</span>
-        <span class="stat__meta">{{if .Shift.IsOpen}}Not counted yet{{else}}At close{{end}}</span>
+        <span class="stat__meta">{{if .Shift.IsOpen}}{{t "shift_detail.not_counted_yet"}}{{else}}{{t "shift_detail.at_close"}}{{end}}</span>
       </div>
       <div class="stat" data-tone="{{if lt (cents .Shift.OverShort) 0}}danger{{else if gt (cents .Shift.OverShort) 0}}warn{{else}}money{{end}}">
-        <span class="stat__label">Over / short</span>
+        <span class="stat__label">{{t "common.over_short"}}</span>
         <span class="stat__value">{{if .Shift.IsOpen}}—{{else}}{{signed .Shift.OverShort}}{{end}}</span>
-        <span class="stat__meta">{{if .Shift.IsOpen}}Pending{{else if eq (cents .Shift.OverShort) 0}}Balanced exactly{{else if gt (cents .Shift.OverShort) 0}}Drawer over{{else}}Drawer short{{end}}</span>
+        <span class="stat__meta">{{if .Shift.IsOpen}}{{t "shift_detail.pending"}}{{else if eq (cents .Shift.OverShort) 0}}{{t "shift_detail.balanced_exactly"}}{{else if gt (cents .Shift.OverShort) 0}}{{t "shift_detail.drawer_over"}}{{else}}{{t "shift_detail.drawer_short"}}{{end}}</span>
       </div>
     </div>
 
     <div class="grid grid--2">
       <div class="card">
-        <div class="card__head"><h3>Tender breakdown</h3></div>
+        <div class="card__head"><h3>{{t "shift_detail.tender_breakdown"}}</h3></div>
         <div class="card__body">
-          <div class="sumline"><span>Cash</span><span class="num">{{.Settings.Currency}}{{money .Shift.CashSales}}</span></div>
-          <div class="sumline"><span>Card</span><span class="num">{{.Settings.Currency}}{{money .Shift.CardSales}}</span></div>
-          <div class="sumline"><span>Other</span><span class="num">{{.Settings.Currency}}{{money .Shift.OtherSales}}</span></div>
-          <div class="sumline"><span>Cash paid in</span><span class="num">{{.Settings.Currency}}{{money .Shift.CashIn}}</span></div>
-          <div class="sumline"><span>Cash paid out</span><span class="num">−{{.Settings.Currency}}{{money .Shift.CashOut}}</span></div>
-          <div class="sumline"><span>Refunds in cash</span><span class="num">−{{.Settings.Currency}}{{money .Shift.RefundsCash}}</span></div>
-          <div class="sumline sumline--total"><span>Expected</span><span class="num">{{.Settings.Currency}}{{money .Shift.ExpectedCash}}</span></div>
+          <div class="sumline"><span>{{t "common.cash"}}</span><span class="num">{{.Settings.Currency}}{{money .Shift.CashSales}}</span></div>
+          <div class="sumline"><span>{{t "common.card"}}</span><span class="num">{{.Settings.Currency}}{{money .Shift.CardSales}}</span></div>
+          <div class="sumline"><span>{{t "shift_detail.other"}}</span><span class="num">{{.Settings.Currency}}{{money .Shift.OtherSales}}</span></div>
+          <div class="sumline"><span>{{t "shift_detail.cash_paid_in"}}</span><span class="num">{{.Settings.Currency}}{{money .Shift.CashIn}}</span></div>
+          <div class="sumline"><span>{{t "shift_detail.cash_paid_out"}}</span><span class="num">−{{.Settings.Currency}}{{money .Shift.CashOut}}</span></div>
+          <div class="sumline"><span>{{t "shift_detail.refunds_in_cash"}}</span><span class="num">−{{.Settings.Currency}}{{money .Shift.RefundsCash}}</span></div>
+          <div class="sumline sumline--total"><span>{{t "common.expected"}}</span><span class="num">{{.Settings.Currency}}{{money .Shift.ExpectedCash}}</span></div>
           {{if .Shift.Notes}}<p class="small muted mt-3">{{.Shift.Notes}}</p>{{end}}
         </div>
       </div>
 
       <div class="card">
-        <div class="card__head"><h3>Drawer movements</h3></div>
+        <div class="card__head"><h3>{{t "common.drawer_movements"}}</h3></div>
         <div class="card__body card__body--flush">
           {{if .Movements}}
             <div class="tablewrap">
               <table class="table">
-                <thead><tr><th>When</th><th>Type</th><th>Reason</th><th class="num">Amount</th></tr></thead>
+                <thead><tr><th>{{t "common.when"}}</th><th>{{t "common.type"}}</th><th>{{t "common.reason"}}</th><th class="num">{{t "common.amount"}}</th></tr></thead>
                 <tbody>
                   {{range .Movements}}
                     <tr>
@@ -76,19 +76,19 @@
               </table>
             </div>
           {{else}}
-            {{template "empty" dict "Icon" "💵" "Title" "No cash movements"}}
+            {{template "empty" dict "Icon" "💵" "Title" (t "shift_detail.no_cash_movements")}}
           {{end}}
         </div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card__head"><h3>Sales in this shift</h3><span class="spacer"></span><span class="small muted">{{len .Sales}} shown</span></div>
+      <div class="card__head"><h3>{{t "shift_detail.sales_in_this_shift"}}</h3><span class="spacer"></span><span class="small muted">{{t "shift_detail.n_shown" (len .Sales)}}</span></div>
       <div class="card__body card__body--flush">
         {{if .Sales}}
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>Receipt</th><th>Time</th><th>Status</th><th class="num">Total</th></tr></thead>
+              <thead><tr><th>{{t "common.receipt"}}</th><th>{{t "shift_detail.time"}}</th><th>{{t "common.status"}}</th><th class="num">{{t "common.total"}}</th></tr></thead>
               <tbody>
                 {{range .Sales}}
                   <tr class="rowlink" hx-get="/sales/{{.ID}}" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
@@ -102,7 +102,7 @@
             </table>
           </div>
         {{else}}
-          {{template "empty" dict "Icon" "🧾" "Title" "No sales in this shift"}}
+          {{template "empty" dict "Icon" "🧾" "Title" (t "shift_detail.no_sales_in_this_shift")}}
         {{end}}
       </div>
     </div>

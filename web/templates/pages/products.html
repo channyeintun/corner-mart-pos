@@ -1,19 +1,19 @@
 {{define "content"}}
 <div id="page">
-  <div class="page" data-page-title="Products">
+  <div class="page" data-page-title="{{t "common.products"}}">
     <div class="page__head">
       <div>
-        <h2>Products</h2>
-        <p>{{.Total}} in the catalogue{{if .Filter.Search}} matching “{{.Filter.Search}}”{{end}}</p>
+        <h2>{{t "common.products"}}</h2>
+        <p>{{t "products.n_in_the_catalogue" .Total}}{{if .Filter.Search}} {{t "products.matching"}}{{.Filter.Search}}”{{end}}</p>
       </div>
       <span class="spacer"></span>
       <div class="row row--tight">
-        <a class="btn" href="/categories" preload>Categories</a>
-        <a class="btn" href="/suppliers" preload>Suppliers</a>
+        <a class="btn" href="/categories" preload>{{t "common.categories"}}</a>
+        <a class="btn" href="/suppliers" preload>{{t "common.suppliers"}}</a>
         {{if .User.IsManager}}
           <button class="btn btn--primary"
                   hx-get="/products/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
-            {{template "icon" "plus"}} New product
+            {{template "icon" "plus"}} {{t "products.new_product"}}
           </button>
         {{end}}
       </div>
@@ -33,43 +33,43 @@
           <div class="searchbox grow">
             {{template "icon" "search"}}
             <input type="search" class="input" name="q" value="{{.Filter.Search}}"
-                   placeholder="Search name, SKU, or barcode  ⌘K" data-shortcut="search" autocomplete="off">
+                   placeholder="{{t "products.search_name_sku_or_barcode_k"}}" data-shortcut="search" autocomplete="off">
           </div>
 
           <select class="select" name="category" style="width: 12rem">
-            <option value="">All categories</option>
+            <option value="">{{t "common.all_categories"}}</option>
             {{range .Categories}}
               <option value="{{.ID}}" {{if eq $.Filter.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
             {{end}}
           </select>
 
           <select class="select" name="supplier" style="width: 12rem">
-            <option value="">All suppliers</option>
+            <option value="">{{t "common.all_suppliers"}}</option>
             {{range .Suppliers}}
               <option value="{{.ID}}" {{if eq $.Filter.SupplierID .ID}}selected{{end}}>{{.Name}}</option>
             {{end}}
           </select>
 
           <select class="select" name="stock" style="width: 10rem">
-            <option value="">Any stock</option>
-            <option value="low" {{if eq .Filter.Stock "low"}}selected{{end}}>Low stock</option>
-            <option value="out" {{if eq .Filter.Stock "out"}}selected{{end}}>Out of stock</option>
-            <option value="in" {{if eq .Filter.Stock "in"}}selected{{end}}>In stock</option>
+            <option value="">{{t "products.any_stock"}}</option>
+            <option value="low" {{if eq .Filter.Stock "low"}}selected{{end}}>{{t "common.low_stock"}}</option>
+            <option value="out" {{if eq .Filter.Stock "out"}}selected{{end}}>{{t "common.out_of_stock"}}</option>
+            <option value="in" {{if eq .Filter.Stock "in"}}selected{{end}}>{{t "common.in_stock"}}</option>
           </select>
 
           <select class="select" name="sort" style="width: 10rem">
-            <option value="">Name A–Z</option>
-            <option value="name_desc" {{if eq .Filter.Sort "name_desc"}}selected{{end}}>Name Z–A</option>
-            <option value="price_desc" {{if eq .Filter.Sort "price_desc"}}selected{{end}}>Price high</option>
-            <option value="price" {{if eq .Filter.Sort "price"}}selected{{end}}>Price low</option>
-            <option value="stock" {{if eq .Filter.Sort "stock"}}selected{{end}}>Stock low</option>
-            <option value="margin" {{if eq .Filter.Sort "margin"}}selected{{end}}>Best margin</option>
-            <option value="newest" {{if eq .Filter.Sort "newest"}}selected{{end}}>Newest</option>
+            <option value="">{{t "products.name_az"}}</option>
+            <option value="name_desc" {{if eq .Filter.Sort "name_desc"}}selected{{end}}>{{t "products.name_za"}}</option>
+            <option value="price_desc" {{if eq .Filter.Sort "price_desc"}}selected{{end}}>{{t "products.price_high"}}</option>
+            <option value="price" {{if eq .Filter.Sort "price"}}selected{{end}}>{{t "products.price_low"}}</option>
+            <option value="stock" {{if eq .Filter.Sort "stock"}}selected{{end}}>{{t "products.stock_low"}}</option>
+            <option value="margin" {{if eq .Filter.Sort "margin"}}selected{{end}}>{{t "products.best_margin"}}</option>
+            <option value="newest" {{if eq .Filter.Sort "newest"}}selected{{end}}>{{t "products.newest"}}</option>
           </select>
 
           <label class="check">
             <input type="checkbox" name="archived" value="1" {{if .Filter.IncludeInactive}}checked{{end}}>
-            Show archived
+            {{t "products.show_archived"}}
           </label>
         </div>
       </div>
@@ -89,12 +89,12 @@
           <thead>
             <tr>
               <th style="width: 2.5rem"></th>
-              <th>Product</th>
-              <th>Category</th>
-              <th class="num">Cost</th>
-              <th class="num">Price</th>
-              <th class="num">Margin</th>
-              <th class="num">Stock</th>
+              <th>{{t "common.product"}}</th>
+              <th>{{t "common.category"}}</th>
+              <th class="num">{{t "common.cost"}}</th>
+              <th class="num">{{t "common.price"}}</th>
+              <th class="num">{{t "common.margin_2"}}</th>
+              <th class="num">{{t "products.stock"}}</th>
               <th class="shrink"></th>
             </tr>
           </thead>
@@ -107,7 +107,7 @@
                   <div class="tiny faint">
                     {{.SKU}}{{if .Barcode}} · {{.Barcode}}{{end}}
                     {{if .IsAgeRestricted}}<span class="badge" data-tone="low">{{.MinAge}}+</span>{{end}}
-                    {{if not .IsActive}}<span class="badge">Archived</span>{{end}}
+                    {{if not .IsActive}}<span class="badge">{{t "common.archived"}}</span>{{end}}
                   </div>
                 </td>
                 <td>
@@ -125,7 +125,7 @@
                 <td class="shrink">
                   <div class="table__actions">
                     {{if $.User.IsManager}}
-                      <button class="btn btn--sm btn--icon" title="Edit"
+                      <button class="btn btn--sm btn--icon" title="{{t "common.edit"}}"
                               hx-get="/products/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
                         {{template "icon" "edit"}}
                       </button>
@@ -147,13 +147,11 @@
         </table>
       </div>
     {{else}}
-      {{template "empty" dict "Icon" "📦" "Title" "No products match" "Body" "Adjust the filters, or add your first product to get selling."}}
+      {{template "empty" dict "Icon" "📦" "Title" (t "products.no_products_match") "Body" (t "products.adjust_the_filters_or_add_your_first")}}
     {{end}}
   </div>
 
-  {{template "pager" dict "Page" .Page "Pages" .Pages "Total" .Total "HasPrev" .HasPrev "HasNext" .HasNext
-      "Noun" "products" "Endpoint" "/products/rows" "PageURL" "/products"
-      "Target" "#product-results" "QueryString" .BaseQuery}}
+  {{template "pager" dict "Page" .Page "Pages" .Pages "Total" .Total "HasPrev" .HasPrev "HasNext" .HasNext "Noun" (t "inventory.products") "Endpoint" "/products/rows" "PageURL" "/products" "Target" "#product-results" "QueryString" .BaseQuery}}
 </div>
 {{end}}
 
@@ -182,25 +180,25 @@
     <div class="modal__body">
       <div class="formgrid">
         <div class="field span-2">
-          <label for="p-name">Product name</label>
+          <label for="p-name">{{t "products.product_name"}}</label>
           <input class="input" id="p-name" name="name" value="{{.Product.Name}}" required autofocus data-autofocus placeholder=" ">
         </div>
         <div class="field">
-          <label for="p-emoji">Tile icon</label>
+          <label for="p-emoji">{{t "products.tile_icon"}}</label>
           <input class="input" id="p-emoji" name="emoji" value="{{.Product.Emoji}}" maxlength="4" placeholder="🥤">
-          <span class="field__hint">Shown on the register grid</span>
+          <span class="field__hint">{{t "products.shown_on_the_register_grid"}}</span>
         </div>
 
         <div class="field">
-          <label for="p-sku">SKU</label>
+          <label for="p-sku">{{t "products.sku"}}</label>
           <input class="input" id="p-sku" name="sku" value="{{.Product.SKU}}" required placeholder=" ">
         </div>
         <div class="field">
-          <label for="p-barcode">Barcode</label>
+          <label for="p-barcode">{{t "common.barcode"}}</label>
           <input class="input" id="p-barcode" name="barcode" value="{{.Product.Barcode}}" inputmode="numeric" placeholder=" ">
         </div>
         <div class="field">
-          <label for="p-unit">Unit</label>
+          <label for="p-unit">{{t "common.unit"}}</label>
           <input class="input" id="p-unit" name="unit" value="{{default "ea" .Product.Unit}}" list="unit-options" placeholder=" ">
           <datalist id="unit-options">
             <option value="ea"><option value="pk"><option value="kg"><option value="g"><option value="L"><option value="ml">
@@ -208,16 +206,16 @@
         </div>
 
         <div class="field">
-          <label for="p-category">Category</label>
+          <label for="p-category">{{t "common.category"}}</label>
           <select class="select" id="p-category" name="category_id">
-            <option value="0">Uncategorised</option>
+            <option value="0">{{t "products.uncategorised"}}</option>
             {{range .Categories}}
               <option value="{{.ID}}" {{if eq $.Product.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
             {{end}}
           </select>
         </div>
         <div class="field">
-          <label for="p-supplier">Supplier</label>
+          <label for="p-supplier">{{t "common.supplier"}}</label>
           <select class="select" id="p-supplier" name="supplier_id">
             <option value="0">None</option>
             {{range .Suppliers}}
@@ -226,9 +224,9 @@
           </select>
         </div>
         <div class="field">
-          <label for="p-tax">Tax rate</label>
+          <label for="p-tax">{{t "products.tax_rate"}}</label>
           <select class="select" id="p-tax" name="tax_rate_id">
-            <option value="0">No tax</option>
+            <option value="0">{{t "common.no_tax"}}</option>
             {{range .TaxRates}}
               <option value="{{.ID}}" {{if eq $.Product.TaxRateID .ID}}selected{{end}}>{{.Name}} ({{.Percent}}%)</option>
             {{end}}
@@ -236,45 +234,45 @@
         </div>
 
         <div class="field">
-          <label for="p-cost">Cost price</label>
+          <label for="p-cost">{{t "products.cost_price"}}</label>
           <div class="inputgroup">
             <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
             <input class="input input--money" id="p-cost" name="cost" inputmode="decimal" value="{{moneyRaw .Product.Cost}}" placeholder=" ">
           </div>
         </div>
         <div class="field">
-          <label for="p-price">Retail price</label>
+          <label for="p-price">{{t "common.retail_price"}}</label>
           <div class="inputgroup">
             <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
             <input class="input input--money" id="p-price" name="price" inputmode="decimal" value="{{moneyRaw .Product.Price}}" placeholder=" ">
           </div>
         </div>
         <div class="field">
-          <label>Margin</label>
+          <label>{{t "common.margin_2"}}</label>
           <output class="input" id="margin-preview" style="background: var(--surface-3)">{{pct .Product.MarginPct}}</output>
         </div>
 
         <div class="field">
-          <label for="p-reorder">Reorder level</label>
+          <label for="p-reorder">{{t "products.reorder_level"}}</label>
           <input class="input" id="p-reorder" name="reorder_level" inputmode="decimal" value="{{qty .Product.ReorderLevel}}" placeholder=" ">
-          <span class="field__hint">Flagged as low at or below this</span>
+          <span class="field__hint">{{t "products.flagged_as_low_at_or_below_this"}}</span>
         </div>
         <div class="field">
-          <label for="p-reorderqty">Reorder quantity</label>
+          <label for="p-reorderqty">{{t "products.reorder_quantity"}}</label>
           <input class="input" id="p-reorderqty" name="reorder_qty" inputmode="decimal" value="{{qty .Product.ReorderQty}}" placeholder=" ">
-          <span class="field__hint">Suggested on purchase orders</span>
+          <span class="field__hint">{{t "products.suggested_on_purchase_orders"}}</span>
         </div>
         {{if .IsNew}}
           <div class="field">
-            <label for="p-opening">Opening stock</label>
+            <label for="p-opening">{{t "products.opening_stock"}}</label>
             <input class="input" id="p-opening" name="opening_stock" inputmode="decimal" value="0" placeholder=" ">
-            <span class="field__hint">Booked into the stock ledger</span>
+            <span class="field__hint">{{t "products.booked_into_the_stock_ledger"}}</span>
           </div>
         {{else}}
           <div class="field">
-            <label>On hand</label>
+            <label>{{t "common.on_hand"}}</label>
             <output class="input" style="background: var(--surface-3)">{{qty .Product.StockQty}} {{.Product.Unit}}</output>
-            <span class="field__hint">Change it from Inventory</span>
+            <span class="field__hint">{{t "products.change_it_from_inventory"}}</span>
           </div>
         {{end}}
       </div>
@@ -283,22 +281,22 @@
 
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Track stock</strong>
-          <span>Turn off for services and open keys that never run out</span>
+          <strong>{{t "products.track_stock"}}</strong>
+          <span>{{t "products.turn_off_for_services_and_open_keys_that"}}</span>
         </div>
         <label class="check"><input type="checkbox" name="track_stock" value="1" {{if .Product.TrackStock}}checked{{end}}></label>
       </div>
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Ask for a price at the till</strong>
-          <span>For miscellaneous or weighed items</span>
+          <strong>{{t "products.ask_for_a_price_at_the_till"}}</strong>
+          <span>{{t "products.for_miscellaneous_or_weighed_items"}}</span>
         </div>
         <label class="check"><input type="checkbox" name="is_open_price" value="1" {{if .Product.IsOpenPrice}}checked{{end}}></label>
       </div>
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Age restricted</strong>
-          <span>Prompts the cashier to check ID</span>
+          <strong>{{t "products.age_restricted"}}</strong>
+          <span>{{t "products.prompts_the_cashier_to_check_id"}}</span>
         </div>
         <div class="row row--tight">
           <input class="input" name="min_age" style="width: 5rem" inputmode="numeric"
@@ -308,24 +306,24 @@
       </div>
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Pin to the register grid</strong>
-          <span>Appears under Favourites at the till</span>
+          <strong>{{t "products.pin_to_the_register_grid"}}</strong>
+          <span>{{t "products.appears_under_favourites_at_the_till"}}</span>
         </div>
         <label class="check"><input type="checkbox" name="is_favorite" value="1" {{if .Product.IsFavorite}}checked{{end}}></label>
       </div>
       <div class="switchrow">
         <div class="switchrow__text">
-          <strong>Active</strong>
-          <span>Archived products cannot be sold</span>
+          <strong>{{t "common.active"}}</strong>
+          <span>{{t "products.archived_products_cannot_be_sold"}}</span>
         </div>
         <label class="check"><input type="checkbox" name="is_active" value="1" {{if or .IsNew .Product.IsActive}}checked{{end}}></label>
       </div>
     </div>
 
     <div class="modal__foot">
-      <button type="button" class="btn" data-close-modal>Cancel</button>
+      <button type="button" class="btn" data-close-modal>{{t "common.cancel"}}</button>
       <span class="spacer"></span>
-      <button type="submit" class="btn btn--primary">{{if .IsNew}}Create product{{else}}Save changes{{end}}</button>
+      <button type="submit" class="btn btn--primary">{{if .IsNew}}{{t "products.create_product"}}{{else}}{{t "products.save_changes"}}{{end}}</button>
     </div>
   </form>
 {{template "modal_close"}}

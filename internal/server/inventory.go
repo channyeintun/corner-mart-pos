@@ -54,7 +54,7 @@ func (s *Server) getInventory(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	data["Title"] = "Inventory"
+	data["Title"] = s.tr(r).T("common.inventory")
 	data["Nav"] = "inventory"
 	s.renderPage(w, r, "inventory", data)
 }
@@ -133,7 +133,7 @@ func (s *Server) postAdjustStock(w http.ResponseWriter, r *http.Request) {
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "stock "+kind, "product", productID,
 		fmt.Sprintf("%+g %s", qty, product.Name))
-	s.toast(w, "success", fmt.Sprintf("%s: %+g %s", product.Name, qty, product.Unit))
+	s.toast(w, "success", s.tr(r).T("toast.stock_adjusted", product.Name, qty, product.Unit))
 	s.closeModal(w)
 
 	data, err := s.inventoryData(r)
@@ -160,9 +160,9 @@ func (s *Server) postCountStock(w http.ResponseWriter, r *http.Request) {
 	}
 	product, _ := s.store.Product(r.Context(), productID)
 	if delta == 0 {
-		s.toast(w, "info", product.Name+" already matched the count")
+		s.toast(w, "info", s.tr(r).T("toast.count_matched", product.Name))
 	} else {
-		s.toast(w, "success", fmt.Sprintf("%s counted: %+g %s", product.Name, delta, product.Unit))
+		s.toast(w, "success", s.tr(r).T("toast.stock_counted", product.Name, delta, product.Unit))
 	}
 	s.closeModal(w)
 
@@ -193,7 +193,7 @@ func (s *Server) getMovements(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := map[string]any{
-		"Title":     "Stock movements",
+		"Title":     s.tr(r).T("common.stock_movements"),
 		"Nav":       "inventory",
 		"Movements": movements,
 		"Filter":    filter,
@@ -233,7 +233,7 @@ func (s *Server) getPurchasing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderPage(w, r, "purchasing", map[string]any{
-		"Title":     "Purchasing",
+		"Title":     s.tr(r).T("common.purchasing"),
 		"Nav":       "purchasing",
 		"Orders":    orders,
 		"Suppliers": suppliers,
@@ -312,7 +312,7 @@ func (s *Server) postPurchaseOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "purchase order created", "purchase_order", po.ID, po.PONo)
-	s.toast(w, "success", po.PONo+" raised for "+po.SupplierName)
+	s.toast(w, "success", s.tr(r).T("toast.po_raised", po.PONo, po.SupplierName))
 	s.closeModal(w)
 	w.Header().Set("HX-Redirect", fmt.Sprintf("/purchasing/%d", po.ID))
 	w.WriteHeader(http.StatusOK)
@@ -359,7 +359,7 @@ func (s *Server) postReceivePurchaseOrder(w http.ResponseWriter, r *http.Request
 		return
 	}
 	s.store.Audit(r.Context(), currentUser(r).ID, "goods received", "purchase_order", poID, po.PONo)
-	s.toast(w, "success", "Stock received against "+po.PONo)
+	s.toast(w, "success", s.tr(r).T("toast.stock_received", po.PONo))
 	s.renderFragment(w, r, "purchase_order", "po_detail", map[string]any{"PO": po})
 }
 
@@ -378,6 +378,6 @@ func (s *Server) postCancelPurchaseOrder(w http.ResponseWriter, r *http.Request)
 		s.fail(w, r, err)
 		return
 	}
-	s.toast(w, "info", po.PONo+" cancelled")
+	s.toast(w, "info", s.tr(r).T("toast.po_cancelled", po.PONo))
 	s.renderFragment(w, r, "purchase_order", "po_detail", map[string]any{"PO": po})
 }
