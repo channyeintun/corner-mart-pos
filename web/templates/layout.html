@@ -127,6 +127,7 @@
   {{if .User.IsManager}}
     <div class="rail__group">Insight</div>
     {{template "navlink" dict "Href" "/reports" "Icon" "chart" "Label" "Reports" "Key" "reports" "Nav" $nav}}
+    {{template "navlink" dict "Href" "/accounting" "Icon" "book" "Label" "Accounting" "Key" "accounting" "Nav" $nav}}
     {{template "navlink" dict "Href" "/settings" "Icon" "settings" "Label" "Settings" "Key" "settings" "Nav" $nav}}
   {{end}}
 </nav>

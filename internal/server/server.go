@@ -173,6 +173,25 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /purchasing/{id}/receive", s.manager(s.postReceivePurchaseOrder))
 	s.mux.HandleFunc("POST /purchasing/{id}/cancel", s.manager(s.postCancelPurchaseOrder))
 
+	// --- accounting ---
+	s.mux.HandleFunc("GET /accounting", s.manager(s.getAccounting))
+	s.mux.HandleFunc("GET /accounting/body", s.manager(s.getAccountingBody))
+	s.mux.HandleFunc("GET /accounting/export", s.manager(s.getAccountingExport))
+	s.mux.HandleFunc("POST /accounting/accounts", s.admin(s.postAccount))
+	s.mux.HandleFunc("POST /accounting/accounts/{id}", s.admin(s.postAccount))
+	s.mux.HandleFunc("POST /accounting/accounts/{id}/delete", s.admin(s.postDeleteAccount))
+	s.mux.HandleFunc("POST /accounting/periods/close", s.admin(s.postClosePeriod))
+	s.mux.HandleFunc("POST /accounting/periods/{id}/reopen", s.admin(s.postReopenPeriod))
+
+	s.mux.HandleFunc("GET /expenses", s.manager(s.getExpenses))
+	s.mux.HandleFunc("POST /expenses", s.manager(s.postExpense))
+
+	s.mux.HandleFunc("GET /payables", s.manager(s.getPayables))
+	s.mux.HandleFunc("POST /payables", s.manager(s.postSupplierInvoice))
+	s.mux.HandleFunc("GET /payables/{id}/pay", s.manager(s.getPayInvoiceForm))
+	s.mux.HandleFunc("POST /payables/{id}/pay", s.manager(s.postPayInvoice))
+	s.mux.HandleFunc("POST /payables/{id}/cancel", s.manager(s.postCancelInvoice))
+
 	// --- reports ---
 	s.mux.HandleFunc("GET /reports", s.manager(s.getReports))
 	s.mux.HandleFunc("GET /reports/data", s.manager(s.getReportData))

@@ -60,6 +60,7 @@ func funcs() template.FuncMap {
 		"title":     titleCase,
 		"upper":     strings.ToUpper,
 		"lower":     strings.ToLower,
+		"replace":   func(s, old, new string) string { return strings.ReplaceAll(s, old, new) },
 		"trunc":     truncate,
 		"initials":  initials,
 		"firstName": firstName,

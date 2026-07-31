@@ -1,0 +1,146 @@
+{{define "content"}}
+<div id="page">
+  <div class="page" data-page-title="Expenses">
+    <div class="page__head">
+      <div>
+        <h2>Expenses</h2>
+        <p>Rent, wages, utilities — everything the shop spends that is not stock. {{.RangeLabel}}.</p>
+      </div>
+      <span class="spacer"></span>
+      <a class="btn" href="/accounting" preload>{{template "icon" "chart"}} Accounting</a>
+      <a class="btn" href="/payables" preload>{{template "icon" "truck"}} Payables</a>
+    </div>
+
+    <div class="grid grid--list">
+      {{template "expense_list" .}}
+
+      <div class="card">
+        <div class="card__head"><h3>Record an expense</h3></div>
+        <div class="card__body">
+          <form class="col"
+                hx-post="/expenses"
+                hx-target="#expense-list" hx-select="#expense-list" hx-swap="outerHTML show:none"
+                hx-on::after-request="this.reset()">
+            <input type="hidden" name="_csrf" value="{{.CSRF}}">
+            <div class="formgrid formgrid--tight">
+              <div class="field span-2">
+                <label for="e-account">What was it for</label>
+                <select class="select" id="e-account" name="account_id" required>
+                  {{range .ExpenseAccounts}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+                </select>
+              </div>
+              <div class="field">
+                <label for="e-amount">Amount</label>
+                <div class="inputgroup">
+                  <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+                  <input class="input input--money" id="e-amount" name="amount" inputmode="decimal" required>
+                </div>
+              </div>
+              <div class="field">
+                <label for="e-tax">Tax included</label>
+                <div class="inputgroup">
+                  <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+                  <input class="input input--money" id="e-tax" name="tax" inputmode="decimal" value="0.00">
+                </div>
+                <span class="field__hint">Offsets tax collected on sales</span>
+              </div>
+              <div class="field">
+                <label for="e-date">Date</label>
+                <input class="input" id="e-date" type="date" name="spent_on" value="{{.Today}}">
+              </div>
+              <div class="field">
+                <label for="e-method">Paid by</label>
+                <select class="select" id="e-method" name="method">
+                  {{range .Methods}}<option value="{{.Code}}">{{.Name}}</option>{{end}}
+                  <option value="credit">On account</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="e-supplier">Supplier</label>
+                <select class="select" id="e-supplier" name="supplier_id">
+                  <option value="0">None</option>
+                  {{range .Suppliers}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+                </select>
+              </div>
+              <div class="field span-2">
+                <label for="e-memo">Note</label>
+                <input class="input" id="e-memo" name="memo" placeholder="e.g. July electricity">
+              </div>
+              <div class="field span-2">
+                <label for="e-ref">Reference</label>
+                <input class="input" id="e-ref" name="reference" placeholder="Invoice or receipt number">
+              </div>
+            </div>
+            <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Record expense</button>
+            <p class="tiny faint">
+              Recording an expense posts it straight to the books: the cost to its account, the money to
+              wherever it came from. Choosing "on account" adds it to what you owe instead.
+            </p>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "expense_list"}}
+<div id="expense-list" class="col">
+  <div class="grid grid--stats">
+    <div class="stat" data-tone="warn">
+      <span class="stat__label">Spent</span>
+      <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Total}}</span>
+      <span class="stat__meta">{{len .Expenses}} entries · {{.RangeLabel}}</span>
+    </div>
+    {{range $name, $amount := .ByAccount}}
+      <div class="stat">
+        <span class="stat__label">{{$name}}</span>
+        <span class="stat__value"><small>{{$.Settings.Currency}}</small>{{money $amount}}</span>
+      </div>
+    {{end}}
+  </div>
+
+  <div class="card">
+    <div class="card__head">
+      <h3>Recent expenses</h3>
+      <span class="spacer"></span>
+      <div class="chiprow">
+        {{range $p := list "30d" "month" "all"}}
+          <a class="chip" data-active="{{eq $.Period $p}}" href="/expenses?period={{$p}}" preload>
+            {{if eq $p "30d"}}30 days{{else if eq $p "month"}}This month{{else}}All{{end}}
+          </a>
+        {{end}}
+      </div>
+    </div>
+    <div class="card__body card__body--flush">
+      {{if .Expenses}}
+        <div class="tablewrap">
+          <table class="table">
+            <thead><tr><th>Date</th><th>Account</th><th>Note</th><th>Paid by</th><th class="num">Tax</th><th class="num">Amount</th></tr></thead>
+            <tbody>
+              {{range .Expenses}}
+                <tr>
+                  <td class="small muted nowrap">{{date .SpentOn}}</td>
+                  <td>
+                    <strong>{{.AccountName}}</strong>
+                    {{if .SupplierName}}<div class="tiny faint">{{.SupplierName}}</div>{{end}}
+                  </td>
+                  <td class="small muted">
+                    {{.Memo}}
+                    {{if .Reference}}<div class="tiny faint">{{.Reference}}</div>{{end}}
+                  </td>
+                  <td><span class="badge">{{title .Method}}</span></td>
+                  <td class="num muted">{{if .Tax}}{{$.Settings.Currency}}{{money .Tax}}{{end}}</td>
+                  <td class="num bold">{{$.Settings.Currency}}{{money .Amount}}</td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      {{else}}
+        {{template "empty" dict "Icon" "🧾" "Title" "No expenses in this window" "Body" "Record what the shop spends and it lands in the profit and loss straight away."}}
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}

@@ -252,6 +252,15 @@ func (s *Store) Reverse(ctx context.Context, tx *sql.Tx, entryID int64, occurred
 	})
 }
 
+// ReverseEntry posts a compensating entry for one existing entry, in its own
+// transaction. Used by an operator correcting a mistake by hand.
+func (s *Store) ReverseEntry(ctx context.Context, entryID int64, memo string, userID int64) error {
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		_, err := s.Reverse(ctx, tx, entryID, time.Now(), memo, userID)
+		return err
+	})
+}
+
 // ReverseBySource reverses whatever was posted for an operational record, for
 // example every entry belonging to a sale that is being voided.
 func (s *Store) ReverseBySource(ctx context.Context, tx *sql.Tx, sourceType string, sourceID int64, occurredAt time.Time, memo string, userID int64) error {
@@ -342,8 +351,11 @@ func (s *Store) FiscalPeriods(ctx context.Context, limit int) ([]models.FiscalPe
 func (s *Store) ClosePeriod(ctx context.Context, month time.Time, userID int64, notes string) error {
 	start := time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.Local)
 	end := start.AddDate(0, 1, -1)
-	if !end.Before(time.Now()) {
-		return fmt.Errorf("close period: %w: a period cannot be closed before it has ended", ErrConflict)
+	// The month is not over until its last day is. Comparing against the start
+	// of the last day would let today's trading be locked out mid-shift.
+	if !start.AddDate(0, 1, 0).Before(time.Now()) {
+		return fmt.Errorf("close period: %w: %s has not finished yet",
+			ErrConflict, start.Format("January 2006"))
 	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO fiscal_periods (starts_on, ends_on, status, closed_at, closed_by, notes)
@@ -660,13 +672,20 @@ func int64Args(ids []int64) []any {
 // stop most problems, but only a periodic sweep catches a bug that already
 // shipped, so this is surfaced in the UI rather than hidden in a test.
 type LedgerHealth struct {
-	TotalDebits    money.Amount
-	TotalCredits   money.Amount
-	EntryCount     int
-	UnbalancedIDs  []string
-	OrphanLines    int
-	EquationGap    money.Amount
-	StockLedgerGap int
+	TotalDebits   money.Amount
+	TotalCredits  money.Amount
+	EntryCount    int
+	UnbalancedIDs []string
+	OrphanLines   int
+	EquationGap   money.Amount
+
+	// StockAtCost values the shelves at what each product costs today;
+	// StockInLedger is what the ledger says they cost when they were bought.
+	// The two diverging is expected — a supplier raising their price revalues
+	// the shelf but must not rewrite what past stock actually cost — so this
+	// is reported for information and is deliberately not an invariant.
+	StockAtCost   money.Amount
+	StockInLedger money.Amount
 }
 
 // OK reports whether every invariant holds.
@@ -674,9 +693,11 @@ func (h LedgerHealth) OK() bool {
 	return h.TotalDebits == h.TotalCredits &&
 		len(h.UnbalancedIDs) == 0 &&
 		h.OrphanLines == 0 &&
-		h.EquationGap == 0 &&
-		h.StockLedgerGap == 0
+		h.EquationGap == 0
 }
+
+// StockGap returns the difference between the two stock valuations.
+func (h LedgerHealth) StockGap() money.Amount { return h.StockAtCost - h.StockInLedger }
 
 // CheckLedger sweeps every invariant the books are supposed to hold.
 func (s *Store) CheckLedger(ctx context.Context) (LedgerHealth, error) {
@@ -734,8 +755,7 @@ func (s *Store) CheckLedger(ctx context.Context) (LedgerHealth, error) {
 	}
 	h.EquationGap = sheet.Difference()
 
-	// The inventory account should agree with what the stock ledger says the
-	// shelves are worth. A gap here means a stock movement skipped its posting.
+	// Both stock valuations, reported side by side for the reader to judge.
 	var stockValue, ledgerValue int64
 	if err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE(SUM(CAST(ROUND(stock_qty * cost_cents) AS INTEGER)), 0)
@@ -748,13 +768,8 @@ func (s *Store) CheckLedger(ctx context.Context) (LedgerHealth, error) {
 		WHERE a.code = ?`, models.AcctInventory).Scan(&ledgerValue); err != nil {
 		return h, wrap("sum inventory account", err)
 	}
-	// Reported in whole currency units: valuing stock at the current cost while
-	// the ledger carries historical cost makes small differences expected.
-	gap := stockValue - ledgerValue
-	if gap < 0 {
-		gap = -gap
-	}
-	h.StockLedgerGap = int(gap / 100)
+	h.StockAtCost = money.Amount(stockValue)
+	h.StockInLedger = money.Amount(ledgerValue)
 
 	return h, nil
 }

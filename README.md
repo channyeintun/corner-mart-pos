@@ -56,6 +56,16 @@ start empty, or `POS_SEED_HISTORY=0` for the catalogue without the sales.
   valuation, dead stock, waste, and shift reconciliation
 - CSV export of any report
 
+**Accounting**
+
+- Double-entry books that post themselves from the till
+- Chart of accounts, journal, general ledger, trial balance
+- Profit and loss, balance sheet
+- Expenses booked against the chart of accounts
+- Supplier invoices raised automatically when a delivery is received,
+  payments allocated against them, payables aging
+- Monthly period close that locks the books once you have reported them
+
 ## How it is built
 
 | | |
@@ -86,6 +96,43 @@ Nothing changes `products.stock_qty` directly. Every movement goes through
 `applyStock`, which updates the balance and appends a row to `stock_movements`
 carrying the resulting balance. Replaying the ledger for a product always lands
 on the number the product is currently carrying, which is also a test.
+
+### The books
+
+Every shop operation posts a balanced journal entry in the same database
+transaction as the operation itself, so the books and the till cannot end up
+disagreeing about whether something happened. A sale debits the tender accounts
+and cost of sales, credits revenue, tax, and inventory; receiving a delivery
+debits inventory and credits payables; waste, counts, drawer movements, and the
+variance found at shift close all have their own rules.
+
+Four properties make the ledger worth trusting:
+
+- **No balance is stored.** Every figure in every report is summed from the
+  journal lines. There is no cached total that can quietly diverge from what
+  actually happened.
+- **Postings are immutable by construction.** SQLite triggers refuse `UPDATE`
+  and `DELETE` on entries and lines, whatever the application tries. Voiding a
+  sale does not erase its entry — it posts a linked reversing one, so the
+  history still shows what happened and that it was undone.
+- **An entry must balance to be written at all**, and must move money between
+  at least two accounts. Minting money is a rejected insert, not a logic bug
+  found later.
+- **Value time and booking time are separate.** A correction or a backfilled
+  entry still lands in the period it economically belongs to.
+
+Closing a month locks it: nothing can be posted into it afterwards, including a
+backdated correction, because it has already been reported to the outside
+world. Corrections go into the current month, linked to what they fix.
+
+**Accounting → Summary** runs a sweep every time you open it: debits against
+credits, every entry individually, orphan lines, and the accounting equation.
+Structure prevents most mistakes and the posting rules prevent the rest, but
+only a periodic sweep catches a bug that already shipped.
+
+If you turn accounting on with trading already in the system, the ledger is
+backfilled once from the records you already have — stock movements, sales,
+refunds — each posted at the date it actually happened.
 
 ### The cart
 
@@ -165,3 +212,12 @@ amounts, tax in both inclusive and exclusive modes, discount distribution,
 payment validation, refunds and voids returning stock, shift reconciliation,
 barcode resolution, purchase receiving, and that the reports reconcile with the
 sales they summarise.
+
+On the accounting side it checks that unbalanced, one-sided, negative, and
+unknown-account postings are all refused; that posted entries genuinely cannot
+be amended or deleted even from outside the application; that a reversal leaves
+the original in place, links back to it, and nets to zero; that a closed period
+refuses backdated posting; and that after every operation — sale, discount,
+split tender, refund, void, waste, count, goods receipt, supplier payment,
+expense, shift variance — the books still balance and the accounting equation
+still holds.

@@ -1,0 +1,631 @@
+{{define "content"}}
+<div id="page">
+  <div class="page" data-page-title="Accounting">
+    {{template "accounting_body" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "accounting_body"}}
+<div id="accounting-body" class="col" style="gap: var(--sp-5)">
+
+  <div class="page__head">
+    <div>
+      <h2>Accounting</h2>
+      <p>{{.RangeLabel}} · every figure is summed from the journal, never stored</p>
+    </div>
+    <span class="spacer"></span>
+    <a class="btn" href="/expenses" preload>{{template "icon" "receipt"}} Expenses</a>
+    <a class="btn" href="/payables" preload>{{template "icon" "truck"}} Payables</a>
+    <a class="btn" href="/accounting/export?view={{.View}}&period={{.Period}}" download>
+      {{template "icon" "download"}} Export
+    </a>
+  </div>
+
+  <div class="card">
+    <div class="card__body">
+      <div class="toolbar">
+        <div class="reportnav">
+          {{range $v := list "summary" "pl" "balance" "trial" "ledger" "journal" "accounts" "periods"}}
+            <button type="button" class="chip" data-active="{{eq $.View $v}}"
+                    hx-get="/accounting/body?view={{$v}}&period={{$.Period}}"
+                    hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none"
+                    hx-push-url="/accounting?view={{$v}}&period={{$.Period}}">
+              {{if eq $v "pl"}}Profit &amp; loss
+              {{else if eq $v "balance"}}Balance sheet
+              {{else if eq $v "trial"}}Trial balance
+              {{else if eq $v "ledger"}}General ledger
+              {{else if eq $v "accounts"}}Chart of accounts
+              {{else if eq $v "periods"}}Periods
+              {{else}}{{title $v}}{{end}}
+            </button>
+          {{end}}
+        </div>
+        <span class="spacer"></span>
+        <div class="chiprow">
+          {{range $p := list "today" "7d" "30d" "month" "all"}}
+            <button type="button" class="chip" data-active="{{eq $.Period $p}}"
+                    hx-get="/accounting/body?view={{$.View}}&period={{$p}}"
+                    hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none"
+                    hx-push-url="/accounting?view={{$.View}}&period={{$p}}">
+              {{if eq $p "today"}}Today{{else if eq $p "7d"}}7 days{{else if eq $p "30d"}}30 days{{else if eq $p "month"}}Month{{else}}All time{{end}}
+            </button>
+          {{end}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{if eq .View "summary"}}
+    {{template "acct_summary" .}}
+  {{else if eq .View "pl"}}
+    {{template "acct_pl" .}}
+  {{else if eq .View "balance"}}
+    {{template "acct_balance" .}}
+  {{else if eq .View "trial"}}
+    {{template "acct_trial" .}}
+  {{else if eq .View "ledger"}}
+    {{template "acct_ledger" .}}
+  {{else if eq .View "journal"}}
+    {{template "acct_journal" .}}
+  {{else if eq .View "accounts"}}
+    {{template "acct_accounts" .}}
+  {{else if eq .View "periods"}}
+    {{template "acct_periods" .}}
+  {{end}}
+</div>
+{{end}}
+
+{{/* ------------------------------------------------------------ summary --- */}}
+{{define "acct_summary"}}
+<div class="grid grid--stats">
+  <div class="stat" data-tone="money">
+    <span class="stat__label">Revenue</span>
+    <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Income.TotalRevenue}}</span>
+    <span class="stat__meta">Net of discounts and tax</span>
+  </div>
+  <div class="stat" data-tone="info">
+    <span class="stat__label">Gross profit</span>
+    <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Income.GrossProfit}}</span>
+    <span class="stat__meta">{{pct .Income.GrossMarginPct}} margin</span>
+  </div>
+  <div class="stat" data-tone="{{if lt (cents .Income.NetProfit) 0}}danger{{else}}money{{end}}">
+    <span class="stat__label">Net profit</span>
+    <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Income.NetProfit}}</span>
+    <span class="stat__meta">After {{.Settings.Currency}}{{money .Income.TotalExpense}} of running costs</span>
+  </div>
+  <div class="stat" data-tone="warn">
+    <span class="stat__label">Owed to suppliers</span>
+    <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Payables.Total}}</span>
+    <span class="stat__meta">{{.Settings.Currency}}{{money (addMoney (addMoney .Payables.Days30 .Payables.Days60) (addMoney .Payables.Days90 .Payables.Days90UP))}} overdue</span>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head">
+    <h3>Ledger health</h3>
+    <span class="spacer"></span>
+    {{if .Health.OK}}
+      <span class="badge" data-tone="ok"><span class="badge__dot"></span>Every check passes</span>
+    {{else}}
+      <span class="badge" data-tone="out">Needs attention</span>
+    {{end}}
+  </div>
+  <div class="card__body">
+    <p class="small muted">
+      Structure stops most mistakes and the posting rules stop the rest, but only a sweep like this
+      catches a bug that already shipped. It runs every time you open this page.
+    </p>
+    <div class="cashgrid mt-3">
+      <div class="cashcell" data-tone="{{if eq (cents .Health.TotalDebits) (cents .Health.TotalCredits)}}over{{else}}short{{end}}">
+        <span>Debits equal credits</span>
+        <strong>{{.Settings.Currency}}{{money .Health.TotalDebits}}</strong>
+      </div>
+      <div class="cashcell"><span>Journal entries</span><strong>{{.Health.EntryCount}}</strong></div>
+      <div class="cashcell" data-tone="{{if .Health.UnbalancedIDs}}short{{else}}over{{end}}">
+        <span>Unbalanced entries</span><strong>{{len .Health.UnbalancedIDs}}</strong>
+      </div>
+      <div class="cashcell" data-tone="{{if eq (cents .Health.EquationGap) 0}}over{{else}}short{{end}}">
+        <span>Accounting equation</span>
+        <strong>{{if eq (cents .Health.EquationGap) 0}}Holds{{else}}Off by {{money .Health.EquationGap}}{{end}}</strong>
+      </div>
+    </div>
+    {{if .Health.UnbalancedIDs}}
+      <p class="small mt-3" style="color: var(--danger)">
+        Unbalanced: {{range $i, $e := .Health.UnbalancedIDs}}{{if $i}}, {{end}}{{$e}}{{end}}
+      </p>
+    {{end}}
+
+    <hr class="divider mt-4">
+    <div class="row row--wrap mt-3">
+      <div>
+        <strong class="small">Stock valuation</strong>
+        <p class="tiny faint" style="max-width: 46rem">
+          The shelves come to {{.Settings.Currency}}{{money .Health.StockAtCost}} at what each product
+          costs today; the ledger carries {{.Settings.Currency}}{{money .Health.StockInLedger}}, being
+          what that stock actually cost when it was bought. A gap is normal — a supplier raising their
+          price revalues the shelf, but must not rewrite history.
+        </p>
+      </div>
+      <span class="spacer"></span>
+      <span class="badge">Difference {{.Settings.Currency}}{{money .Health.StockGap}}</span>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid--2">
+  <div class="card">
+    <div class="card__head"><h3>Profit and loss</h3><span class="spacer"></span><span class="small muted">{{.RangeLabel}}</span></div>
+    <div class="card__body">
+      <div class="sumline"><span>Revenue</span><span class="num">{{.Settings.Currency}}{{money .Income.TotalRevenue}}</span></div>
+      <div class="sumline"><span>Cost of sales</span><span class="num">−{{.Settings.Currency}}{{money .Income.CostOfSales}}</span></div>
+      <div class="sumline sumline--total" style="font-size: var(--step-1)">
+        <span>Gross profit</span><span class="num">{{.Settings.Currency}}{{money .Income.GrossProfit}}</span>
+      </div>
+      <div class="sumline mt-3"><span>Running costs</span><span class="num">−{{.Settings.Currency}}{{money .Income.TotalExpense}}</span></div>
+      <div class="sumline sumline--total"><span>Net profit</span><span class="num">{{.Settings.Currency}}{{money .Income.NetProfit}}</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3>Balance sheet</h3><span class="spacer"></span><span class="small muted">as at {{date .Sheet.AsOf}}</span></div>
+    <div class="card__body">
+      <div class="sumline"><span>Assets</span><span class="num">{{.Settings.Currency}}{{money .Sheet.TotalAssets}}</span></div>
+      <div class="sumline"><span>Liabilities</span><span class="num">{{.Settings.Currency}}{{money .Sheet.TotalLiabilities}}</span></div>
+      <div class="sumline"><span>Equity</span><span class="num">{{.Settings.Currency}}{{money .Sheet.TotalEquity}}</span></div>
+      <div class="sumline"><span>Retained profit</span><span class="num">{{.Settings.Currency}}{{money .Sheet.RetainedProfit}}</span></div>
+      <div class="sumline sumline--total">
+        <span>{{if .Sheet.IsBalanced}}Balances{{else}}Out by{{end}}</span>
+        <span class="num">{{if .Sheet.IsBalanced}}✓{{else}}{{.Settings.Currency}}{{money .Sheet.Difference}}{{end}}</span>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* --------------------------------------------------------- profit/loss --- */}}
+{{define "acct_pl"}}
+<div class="card">
+  <div class="card__head"><h3>Profit and loss</h3><span class="spacer"></span><span class="small muted">{{.RangeLabel}}</span></div>
+  <div class="card__body card__body--flush">
+    <div class="tablewrap">
+      <table class="table">
+        <tbody>
+          <tr><td colspan="3" class="bold" style="background: var(--surface-2)">Revenue</td></tr>
+          {{range .Income.Revenue}}
+            <tr>
+              <td class="faint" style="width: 5rem">{{.Code}}</td>
+              <td>{{.Name}}</td>
+              <td class="num">{{$.Settings.Currency}}{{money (subMoney .Credits .Debits)}}</td>
+            </tr>
+          {{end}}
+          <tr><td></td><td class="bold">Total revenue</td><td class="num bold">{{.Settings.Currency}}{{money .Income.TotalRevenue}}</td></tr>
+
+          <tr><td colspan="3" class="bold" style="background: var(--surface-2)">Cost of sales</td></tr>
+          {{range .Income.Expenses}}
+            {{if lt .Code "6000"}}
+              <tr>
+                <td class="faint">{{.Code}}</td>
+                <td>{{.Name}}</td>
+                <td class="num">{{$.Settings.Currency}}{{money (subMoney .Debits .Credits)}}</td>
+              </tr>
+            {{end}}
+          {{end}}
+          <tr>
+            <td></td><td class="bold">Gross profit</td>
+            <td class="num bold money--pos">{{.Settings.Currency}}{{money .Income.GrossProfit}} <small class="faint">{{pct .Income.GrossMarginPct}}</small></td>
+          </tr>
+
+          <tr><td colspan="3" class="bold" style="background: var(--surface-2)">Running costs</td></tr>
+          {{range .Income.Expenses}}
+            {{if ge .Code "6000"}}
+              <tr>
+                <td class="faint">{{.Code}}</td>
+                <td>{{.Name}}</td>
+                <td class="num">{{$.Settings.Currency}}{{money (subMoney .Debits .Credits)}}</td>
+              </tr>
+            {{end}}
+          {{end}}
+          <tr><td></td><td class="bold">Total running costs</td><td class="num bold">{{.Settings.Currency}}{{money .Income.TotalExpense}}</td></tr>
+
+          <tr style="background: var(--surface-3)">
+            <td></td>
+            <td class="bold" style="font-size: var(--step-1)">Net profit</td>
+            <td class="num bold {{if lt (cents .Income.NetProfit) 0}}money--neg{{else}}money--pos{{end}}" style="font-size: var(--step-1)">
+              {{.Settings.Currency}}{{money .Income.NetProfit}} <small class="faint">{{pct .Income.NetMarginPct}}</small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* ------------------------------------------------------- balance sheet --- */}}
+{{define "acct_balance"}}
+<div class="grid grid--2">
+  <div class="card">
+    <div class="card__head"><h3>Assets</h3><span class="spacer"></span><span class="bold">{{.Settings.Currency}}{{money .Sheet.TotalAssets}}</span></div>
+    <div class="card__body card__body--flush">
+      <div class="tablewrap">
+        <table class="table">
+          <tbody>
+            {{range .Sheet.Assets}}
+              <tr>
+                <td class="faint" style="width: 5rem">{{.Code}}</td>
+                <td>{{.Name}}</td>
+                <td class="num">{{$.Settings.Currency}}{{money .Signed}}</td>
+              </tr>
+            {{else}}
+              <tr><td class="faint" colspan="3">Nothing on the books yet.</td></tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card__head"><h3>Liabilities and equity</h3><span class="spacer"></span>
+      <span class="bold">{{.Settings.Currency}}{{money (addMoney (addMoney .Sheet.TotalLiabilities .Sheet.TotalEquity) .Sheet.RetainedProfit)}}</span>
+    </div>
+    <div class="card__body card__body--flush">
+      <div class="tablewrap">
+        <table class="table">
+          <tbody>
+            {{range .Sheet.Liabilities}}
+              <tr>
+                <td class="faint" style="width: 5rem">{{.Code}}</td>
+                <td>{{.Name}}</td>
+                <td class="num">{{$.Settings.Currency}}{{money (subMoney .Credits .Debits)}}</td>
+              </tr>
+            {{end}}
+            {{range .Sheet.Equity}}
+              <tr>
+                <td class="faint">{{.Code}}</td>
+                <td>{{.Name}}</td>
+                <td class="num">{{$.Settings.Currency}}{{money (subMoney .Credits .Debits)}}</td>
+              </tr>
+            {{end}}
+            <tr>
+              <td class="faint">—</td>
+              <td>Retained profit <span class="tiny faint">not yet moved to equity</span></td>
+              <td class="num">{{$.Settings.Currency}}{{money .Sheet.RetainedProfit}}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__body">
+    <div class="row">
+      {{if .Sheet.IsBalanced}}
+        <span class="badge" data-tone="ok"><span class="badge__dot"></span>Assets equal liabilities plus equity</span>
+        <span class="small muted">{{.Settings.Currency}}{{money .Sheet.TotalAssets}} either way, as at {{date .Sheet.AsOf}}.</span>
+      {{else}}
+        <span class="badge" data-tone="out">The equation is out by {{.Settings.Currency}}{{money .Sheet.Difference}}</span>
+        <span class="small muted">Something has been posted that should not have been. Check the journal.</span>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* ------------------------------------------------------- trial balance --- */}}
+{{define "acct_trial"}}
+<div class="card">
+  <div class="card__head">
+    <h3>Trial balance</h3>
+    <span class="spacer"></span>
+    {{if .Trial.IsBalanced}}
+      <span class="badge" data-tone="ok">Balanced</span>
+    {{else}}
+      <span class="badge" data-tone="out">Out by {{.Settings.Currency}}{{money .Trial.Difference}}</span>
+    {{end}}
+  </div>
+  <div class="card__body card__body--flush">
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="num">Debits</th><th class="num">Credits</th><th class="num">Balance</th></tr></thead>
+        <tbody>
+          {{range .Trial.Accounts}}
+            <tr class="rowlink"
+                hx-get="/accounting/body?view=ledger&account={{.ID}}&period={{$.Period}}"
+                hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none"
+                hx-push-url="/accounting?view=ledger&account={{.ID}}&period={{$.Period}}">
+              <td class="faint">{{.Code}}</td>
+              <td><strong>{{.Name}}</strong>{{if .IsContra}} <span class="badge">contra</span>{{end}}</td>
+              <td><span class="badge">{{.TypeLabel}}</span></td>
+              <td class="num muted">{{if .Debits}}{{$.Settings.Currency}}{{money .Debits}}{{end}}</td>
+              <td class="num muted">{{if .Credits}}{{$.Settings.Currency}}{{money .Credits}}{{end}}</td>
+              <td class="num bold">{{$.Settings.Currency}}{{money .Balance}}</td>
+            </tr>
+          {{else}}
+            <tr><td colspan="6">{{template "empty" dict "Icon" "📒" "Title" "Nothing posted in this period"}}</td></tr>
+          {{end}}
+        </tbody>
+        {{if .Trial.Accounts}}
+          <tfoot>
+            <tr style="background: var(--surface-3)">
+              <td></td><td class="bold">Totals</td><td></td>
+              <td class="num bold">{{.Settings.Currency}}{{money .Trial.TotalDebits}}</td>
+              <td class="num bold">{{.Settings.Currency}}{{money .Trial.TotalCredits}}</td>
+              <td class="num">{{if .Trial.IsBalanced}}<span class="badge" data-tone="ok">✓</span>{{else}}{{money .Trial.Difference}}{{end}}</td>
+            </tr>
+          </tfoot>
+        {{end}}
+      </table>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* ------------------------------------------------------ general ledger --- */}}
+{{define "acct_ledger"}}
+<div class="card">
+  <div class="card__head">
+    <h3>{{.Account.Code}} · {{.Account.Name}}</h3>
+    <span class="spacer"></span>
+    <select class="select" style="width: 18rem"
+            hx-get="/accounting/body?view=ledger&period={{.Period}}"
+            hx-include="this" name="account"
+            hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none"
+            hx-push-url="true">
+      {{range .AllAccounts}}
+        <option value="{{.ID}}" {{if eq $.AccountID .ID}}selected{{end}}>{{.Code}} — {{.Name}}</option>
+      {{end}}
+    </select>
+  </div>
+  <div class="card__body card__body--flush">
+    <div class="tablewrap">
+      <table class="table">
+        <thead><tr><th>Date</th><th>Entry</th><th>Detail</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">Balance</th></tr></thead>
+        <tbody>
+          <tr style="background: var(--surface-2)">
+            <td colspan="5" class="muted">Opening balance</td>
+            <td class="num bold">{{.Settings.Currency}}{{money .Opening}}</td>
+          </tr>
+          {{range .Rows}}
+            <tr>
+              <td class="small muted nowrap">{{date .Entry.OccurredAt}}</td>
+              <td><span class="badge">{{.Entry.EntryNo}}</span></td>
+              <td class="small">
+                {{.Entry.Memo}}
+                {{if .Entry.ReversesID}}<span class="badge" data-tone="low">reversal</span>{{end}}
+                <div class="tiny faint">{{.Entry.SourceLabel}}{{if .Line.Memo}} · {{.Line.Memo}}{{end}}</div>
+              </td>
+              <td class="num">{{if .Line.Debit}}{{$.Settings.Currency}}{{money .Line.Debit}}{{end}}</td>
+              <td class="num">{{if .Line.Credit}}{{$.Settings.Currency}}{{money .Line.Credit}}{{end}}</td>
+              <td class="num bold">{{$.Settings.Currency}}{{money .Balance}}</td>
+            </tr>
+          {{else}}
+            <tr><td colspan="6">{{template "empty" dict "Icon" "📖" "Title" "No movements in this period"}}</td></tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{/* -------------------------------------------------------------- journal --- */}}
+{{define "acct_journal"}}
+<div class="card">
+  <div class="card__body">
+    <form class="toolbar"
+          hx-get="/accounting/body"
+          hx-trigger="input changed delay:200ms from:find input[type=search], change"
+          hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none"
+          hx-push-url="true">
+      <input type="hidden" name="view" value="journal">
+      <input type="hidden" name="period" value="{{.Period}}">
+      <div class="searchbox grow">
+        {{template "icon" "search"}}
+        <input type="search" class="input" name="q" value="{{.Search}}" placeholder="Entry number or memo">
+      </div>
+      <select class="select" name="source" style="width: 12rem">
+        <option value="">Anything</option>
+        {{range $s := list "sale" "refund" "goods_receipt" "supplier_payment" "expense" "waste" "stock_adjust" "stock_count" "cash_movement" "shift_close" "opening"}}
+          <option value="{{$s}}" {{if eq $.Source $s}}selected{{end}}>{{title (replace $s "_" " ")}}</option>
+        {{end}}
+      </select>
+      <select class="select" name="account" style="width: 14rem">
+        <option value="">Any account</option>
+        {{range .AllAccounts}}
+          <option value="{{.ID}}" {{if eq $.AccountID .ID}}selected{{end}}>{{.Code}} — {{.Name}}</option>
+        {{end}}
+      </select>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card__head"><h3>Journal</h3><span class="spacer"></span><span class="small muted">{{len .Entries}} entries · newest first</span></div>
+  <div class="card__body card__body--flush">
+    {{if .Entries}}
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>Entry</th><th>Value date</th><th>Detail</th><th>Account</th><th class="num">Debit</th><th class="num">Credit</th></tr></thead>
+          <tbody>
+            {{range .Entries}}
+              {{$e := .}}
+              {{range $i, $l := .Lines}}
+                <tr>
+                  {{if eq $i 0}}
+                    <td rowspan="{{len $e.Lines}}" style="vertical-align: top">
+                      <strong>{{$e.EntryNo}}</strong>
+                      {{if $e.ReversesID}}<div><span class="badge" data-tone="low">reversal</span></div>{{end}}
+                      {{if $e.ReversedBy}}<div><span class="badge" data-tone="out">reversed</span></div>{{end}}
+                    </td>
+                    <td rowspan="{{len $e.Lines}}" style="vertical-align: top" class="small muted nowrap">
+                      {{date $e.OccurredAt}}
+                      <div class="tiny faint">booked {{dateShort $e.CreatedAt}}</div>
+                    </td>
+                    <td rowspan="{{len $e.Lines}}" style="vertical-align: top" class="small">
+                      {{$e.Memo}}
+                      <div class="tiny faint">{{$e.SourceLabel}} · {{$e.UserName}}</div>
+                    </td>
+                  {{end}}
+                  <td class="small">
+                    <span class="faint">{{$l.AccountCode}}</span> {{$l.AccountName}}
+                  </td>
+                  <td class="num">{{if $l.Debit}}{{$.Settings.Currency}}{{money $l.Debit}}{{end}}</td>
+                  <td class="num">{{if $l.Credit}}{{$.Settings.Currency}}{{money $l.Credit}}{{end}}</td>
+                </tr>
+              {{end}}
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      {{template "empty" dict "Icon" "📓" "Title" "No entries in this window" "Body" "Widen the period or clear the filters."}}
+    {{end}}
+  </div>
+</div>
+{{end}}
+
+{{/* --------------------------------------------------- chart of accounts --- */}}
+{{define "acct_accounts"}}
+<div class="grid grid--list">
+  <div class="card">
+    <div class="card__head"><h3>Chart of accounts</h3><span class="spacer"></span><span class="small muted">{{len .AllAccounts}} accounts</span></div>
+    <div class="card__body card__body--flush">
+      <div class="tablewrap">
+        <table class="table">
+          <thead><tr><th>Code</th><th>Account</th><th>Type</th><th class="num">Balance</th><th class="shrink"></th></tr></thead>
+          <tbody>
+            {{range .AllAccounts}}
+              <tr {{if not .IsActive}}style="opacity:.55"{{end}}>
+                <td class="faint">{{.Code}}</td>
+                <td>
+                  <strong>{{.Name}}</strong>
+                  {{if .IsSystem}}<span class="badge">system</span>{{end}}
+                  {{if .Description}}<div class="tiny faint">{{.Description}}</div>{{end}}
+                </td>
+                <td><span class="badge">{{.TypeLabel}}</span></td>
+                <td class="num">{{$.Settings.Currency}}{{money .Balance}}</td>
+                <td class="shrink">
+                  {{if and $.User.IsAdmin (not .IsSystem)}}
+                    <button class="btn btn--sm btn--icon btn--danger"
+                            data-confirm="Delete {{.Code}} {{.Name}}?"
+                            hx-post="/accounting/accounts/{{.ID}}/delete"
+                            hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none">
+                      {{template "icon" "trash"}}
+                    </button>
+                  {{end}}
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {{if .User.IsAdmin}}
+    <div class="card">
+      <div class="card__head"><h3>Add an account</h3></div>
+      <div class="card__body">
+        <form class="col"
+              hx-post="/accounting/accounts"
+              hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none"
+              hx-on::after-request="this.reset()">
+          <input type="hidden" name="_csrf" value="{{.CSRF}}">
+          <input type="hidden" name="is_active" value="1">
+          <div class="formgrid formgrid--tight">
+            <div class="field"><label for="a-code">Code</label><input class="input" id="a-code" name="code" placeholder="6600" required></div>
+            <div class="field">
+              <label for="a-type">Type</label>
+              <select class="select" id="a-type" name="type">
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+                <option value="asset">Asset</option>
+                <option value="liability">Liability</option>
+                <option value="equity">Equity</option>
+              </select>
+            </div>
+            <div class="field span-2"><label for="a-name">Name</label><input class="input" id="a-name" name="name" required></div>
+            <div class="field span-2"><label for="a-desc">Description</label><input class="input" id="a-desc" name="description"></div>
+            <div class="field"><label for="a-sort">Sort order</label><input class="input" id="a-sort" name="sort_order" value="900" inputmode="numeric"></div>
+          </div>
+          <button class="btn btn--primary" type="submit">{{template "icon" "plus"}} Add account</button>
+          <p class="tiny faint">
+            System accounts cannot be added or removed — the posting rules depend on them. Anything you
+            add here is available to book expenses against.
+          </p>
+        </form>
+      </div>
+    </div>
+  {{end}}
+</div>
+{{end}}
+
+{{/* -------------------------------------------------------------- periods --- */}}
+{{define "acct_periods"}}
+<div class="grid grid--list">
+  <div class="card">
+    <div class="card__head"><h3>Reporting periods</h3></div>
+    <div class="card__body card__body--flush">
+      {{if .Periods}}
+        <div class="tablewrap">
+          <table class="table">
+            <thead><tr><th>Period</th><th>Status</th><th>Closed</th><th>Notes</th><th class="shrink"></th></tr></thead>
+            <tbody>
+              {{range .Periods}}
+                <tr>
+                  <td><strong>{{date .StartsOn}} – {{date .EndsOn}}</strong></td>
+                  <td>{{if .IsClosed}}<span class="badge" data-tone="out">Closed</span>{{else}}<span class="badge" data-tone="ok">Open</span>{{end}}</td>
+                  <td class="small muted">{{if .ClosedAt}}{{datetime (ptrTime .ClosedAt)}}{{else}}—{{end}}</td>
+                  <td class="small muted">{{.Notes}}</td>
+                  <td class="shrink">
+                    {{if and .IsClosed $.User.IsAdmin}}
+                      <button class="btn btn--sm"
+                              data-confirm="Reopen this period? Reports already sent out may stop matching, and this is recorded."
+                              hx-post="/accounting/periods/{{.ID}}/reopen"
+                              hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none">
+                        Reopen
+                      </button>
+                    {{end}}
+                  </td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      {{else}}
+        {{template "empty" dict "Icon" "🔓" "Title" "No period has been closed" "Body" "Close a month once you have reported it, and nothing can be posted into it afterwards."}}
+      {{end}}
+    </div>
+  </div>
+
+  {{if .User.IsAdmin}}
+    <div class="card">
+      <div class="card__head"><h3>Close a month</h3></div>
+      <div class="card__body">
+        <form class="col"
+              hx-post="/accounting/periods/close"
+              hx-target="#accounting-body" hx-select="#accounting-body" hx-swap="outerHTML show:none">
+          <input type="hidden" name="_csrf" value="{{.CSRF}}">
+          <div class="field">
+            <label for="p-month">Month</label>
+            <input class="input" id="p-month" type="month" name="month" required>
+          </div>
+          <div class="field">
+            <label for="p-notes">Notes</label>
+            <input class="input" id="p-notes" name="notes" placeholder="e.g. filed with the accountant">
+          </div>
+          <button class="btn btn--primary" type="submit">Close the month</button>
+          <p class="tiny faint">
+            Once a month is closed nothing can be posted into it, not even a backdated correction.
+            Corrections go into the current month instead, linked to what they fix.
+          </p>
+        </form>
+      </div>
+    </div>
+  {{end}}
+</div>
+{{end}}
