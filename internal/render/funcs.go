@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/channyeintun/pos/internal/i18n"
-	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
 )
 
@@ -41,7 +40,6 @@ func funcs(cat *i18n.Catalogue) template.FuncMap {
 		"ptrTime":   func(t *time.Time) time.Time { return derefTime(t) },
 		"zeroTime":  func(t time.Time) bool { return t.IsZero() },
 
-		"orderQty": orderQty,
 		"mulMoney": func(a money.Amount, q float64) money.Amount { return a.Mul(q) },
 		"subMoney": func(a, b money.Amount) money.Amount { return a - b },
 		"addMoney": func(a, b money.Amount) money.Amount { return a + b },
@@ -254,23 +252,6 @@ func truncate(n int, s string) string {
 		return string(runes[:n])
 	}
 	return strings.TrimSpace(string(runes[:n-1])) + "…"
-}
-
-// orderQty suggests how much to buy: enough to clear the reorder level and
-// land back at a sensible shelf quantity, rounded up to whole units.
-func orderQty(p models.Product) float64 {
-	target := p.ReorderQty
-	if target <= 0 {
-		target = p.ReorderLevel * 2
-	}
-	if target <= 0 {
-		target = 1
-	}
-	need := target - p.StockQty
-	if need < 1 {
-		need = 1
-	}
-	return math.Ceil(need)
 }
 
 // birthCutoff returns the latest birth date that satisfies a minimum age, so

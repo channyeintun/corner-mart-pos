@@ -1,0 +1,203 @@
+{{define "content"}}
+<div id="page">
+  <div class="page" data-page-title="{{t "replenishment.replenishment"}}">
+    <div class="page__head">
+      <div>
+        <div class="row row--tight">
+          <a href="/purchasing" class="btn btn--ghost btn--icon btn--sm" preload>{{template "icon" "arrow-left"}}</a>
+          <h2>{{t "replenishment.replenishment"}}</h2>
+        </div>
+        <p>{{t "replenishment.what_to_buy_worked_out_from_stock_reorder"}}</p>
+      </div>
+    </div>
+
+    {{template "replenish_method" .}}
+
+    <form id="replenish-form"
+          hx-post="/purchasing/replenishment"
+          hx-swap="none">
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+
+      <div class="card">
+        <div class="card__head">
+          <h3>{{t "replenishment.reorder_worksheet"}}</h3>
+        </div>
+        <div class="card__body">
+          {{/* Every control sends the whole filter group, so narrowing by
+               supplier does not silently drop the search term. */}}
+          <div id="replenish-filters" class="toolbar">
+            <div class="searchbox grow">
+              {{template "icon" "search"}}
+              <input type="search" class="input" name="q" value="{{.Filter.Search}}"
+                     placeholder="{{t "replenishment.find_a_product"}}"
+                     hx-get="/purchasing/replenishment/rows"
+                     hx-trigger="input changed delay:200ms, search"
+                     hx-target="#replenish-results" hx-select="#replenish-results"
+                     hx-swap="outerHTML show:none" hx-include="#replenish-filters">
+            </div>
+            <select class="select" name="supplier" style="width: 13rem" aria-label="{{t "common.supplier"}}"
+                    hx-get="/purchasing/replenishment/rows" hx-trigger="change"
+                    hx-target="#replenish-results" hx-select="#replenish-results"
+                    hx-swap="outerHTML show:none" hx-include="#replenish-filters">
+              <option value="0">{{t "replenishment.every_supplier"}}</option>
+              {{range .Suppliers}}
+                <option value="{{.ID}}" {{if eq $.Filter.SupplierID .ID}}selected{{end}}>{{.Name}}</option>
+              {{end}}
+            </select>
+            <select class="select" name="show" style="width: 13rem" aria-label="{{t "replenishment.which_products"}}"
+                    hx-get="/purchasing/replenishment/rows" hx-trigger="change"
+                    hx-target="#replenish-results" hx-select="#replenish-results"
+                    hx-swap="outerHTML show:none" hx-include="#replenish-filters">
+              <option value="" {{if not $.Filter.IncludeAll}}selected{{end}}>{{t "replenishment.needs_reordering"}}</option>
+              <option value="all" {{if $.Filter.IncludeAll}}selected{{end}}>{{t "replenishment.every_tracked_product"}}</option>
+            </select>
+          </div>
+        </div>
+
+        {{template "replenish_results" .}}
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{/* The arithmetic, stated on the page next to the answers it produced. A
+     suggested quantity nobody can check is a suggestion nobody will trust. */}}
+{{define "replenish_method"}}
+<div class="card">
+  <div class="card__body">
+    <div class="row row--wrap" style="gap: var(--sp-4)">
+      <p class="small muted" style="max-width: 44rem; margin: 0">
+        {{t "replenishment.method_explained" .Plan.WindowDays .Plan.LeadDays .Plan.CoverDays}}
+      </p>
+      <span class="spacer"></span>
+      <a class="btn btn--sm" href="/settings" preload>{{template "icon" "settings"}} {{t "replenishment.adjust_these"}}</a>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "replenish_results"}}
+<div id="replenish-results">
+  {{if .Plan.Rows}}
+    <div class="card__body card__body--flush">
+      <div class="tablewrap">
+        <table class="table">
+          {{/* Eight columns, not eleven. Stock and what is already coming
+               belong together, and so do how fast it sells and how long that
+               leaves — reading them as pairs is how the decision is actually
+               made, and it leaves the order box room to be typed in. */}}
+          <thead>
+            <tr>
+              <th class="shrink">
+                <label class="check" title="{{t "replenishment.select_all"}}">
+                  <input type="checkbox" data-select-all="replenish-form" checked>
+                </label>
+              </th>
+              <th>{{t "common.product"}}</th>
+              <th>{{t "common.supplier"}}</th>
+              <th class="num">{{t "common.on_hand"}}</th>
+              <th class="num">{{t "replenishment.sells"}}</th>
+              <th class="num">{{t "replenishment.order"}}</th>
+              <th class="num">{{t "common.unit_cost"}}</th>
+              <th class="num">{{t "purchasing.est_cost"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Plan.Rows}}
+              <tr {{if not .HasSupplier}}style="opacity:.7"{{end}}>
+                <td class="shrink">
+                  {{/* Ticked only where there is something to buy. A line with
+                       a delivery already covering it is shown, not ordered. */}}
+                  {{if .HasSupplier}}
+                    <label class="check">
+                      <input type="checkbox" name="selected" value="{{.Product.ID}}" {{if gt .SuggestQty 0.0}}checked{{end}}>
+                    </label>
+                  {{end}}
+                </td>
+                <td style="min-width: 14rem">
+                  <a href="/products/{{.Product.ID}}" preload>{{.Product.Emoji}} {{.Product.Name}}</a>
+                  <div class="tiny faint">
+                    {{.Product.SKU}}
+                    {{if .Reason}}<span class="badge" data-tone="{{if eq .Reason "out_of_stock"}}out{{else}}low{{end}}">{{template "replenish_reason" .}}</span>{{end}}
+                  </div>
+                  <input type="hidden" name="product_id" value="{{.Product.ID}}">
+                </td>
+                <td class="small muted">
+                  {{if .HasSupplier}}{{.SupplierName}}
+                  {{else}}<span class="badge" data-tone="low">{{t "replenishment.no_supplier"}}</span>{{end}}
+                </td>
+                <td class="num nowrap">
+                  {{template "stockbadge" .Product}}
+                  <div class="tiny faint">
+                    {{if gt .OnOrder 0.0}}{{t "replenishment.n_on_order" (qty .OnOrder)}}
+                    {{else if gt .ReorderLevel 0.0}}{{t "replenishment.reorder_at_n" (qty .ReorderLevel)}}
+                    {{else}}—{{end}}
+                  </div>
+                </td>
+                <td class="num small nowrap">
+                  {{if .NeverSold}}<span class="faint">{{t "replenishment.no_sales"}}</span>
+                  {{else}}
+                    {{qty .WeeklyRate}}<span class="faint">{{t "replenishment.per_week"}}</span>
+                    <div class="tiny faint">{{template "replenish_cover" .}}</div>
+                  {{end}}
+                </td>
+                <td class="num" style="min-width: 6.5rem">
+                  <input class="input input--money" name="qty" type="number" step="any" min="0"
+                         value="{{qty .SuggestQty}}" aria-label="{{t "replenishment.order_quantity"}}">
+                </td>
+                <td class="num" style="min-width: 7rem">
+                  <input class="input input--money" name="unit_cost" inputmode="decimal" value="{{moneyRaw .UnitCost}}">
+                </td>
+                <td class="num muted nowrap">{{$.Settings.Currency}}{{money .LineCost}}</td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card__foot">
+      <div class="formgrid" style="flex: 1; align-items: end">
+        <div class="field">
+          <label for="replenish-expected">{{t "purchasing.expected_delivery"}}</label>
+          <input class="input" id="replenish-expected" type="date" name="expected_at" value="{{.Expected}}" placeholder=" ">
+        </div>
+        <div class="field span-2">
+          <label for="replenish-notes">{{t "common.notes"}}</label>
+          <input class="input" id="replenish-notes" name="notes" placeholder="{{t "purchasing.anything_the_supplier_should_know"}}">
+        </div>
+      </div>
+    </div>
+    <div class="card__foot">
+      <span class="small muted">
+        {{t "replenishment.n_lines_about_x_across_y_suppliers"
+            (len .Plan.Rows) (printf "%s%s" .Settings.Currency (money .Plan.Cost)) .Plan.Suppliers}}
+        {{if .Plan.NoSupplier}} · <span class="badge" data-tone="low">{{t "replenishment.n_without_a_supplier" .Plan.NoSupplier}}</span>{{end}}
+      </span>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">
+        {{template "icon" "truck"}} {{t "replenishment.raise_orders_by_supplier"}}
+      </button>
+    </div>
+  {{else}}
+    <div class="card__body">
+      {{template "empty" dict "Icon" "✅" "Title" (t "replenishment.nothing_needs_reordering") "Body" (t "replenishment.every_tracked_product_is_above_its_reorder")}}
+    </div>
+  {{end}}
+</div>
+{{end}}
+
+{{define "replenish_reason"}}
+{{- if eq .Reason "out_of_stock"}}<span class="danger">{{t "replenishment.reason_out_of_stock"}}</span>
+{{- else if eq .Reason "below_level"}}{{t "replenishment.reason_below_level"}}
+{{- else if eq .Reason "runs_out"}}{{t "replenishment.reason_runs_out"}}
+{{- end}}
+{{end}}
+
+{{define "replenish_cover"}}
+{{- if lt .DaysOfCover 0.0}}<span class="faint">—</span>
+{{- else if lt .DaysOfCover 1.0}}<span class="danger bold">{{t "replenishment.gone"}}</span>
+{{- else}}{{t "replenishment.n_days_cover" (qty .DaysOfCover)}}
+{{- end}}
+{{end}}

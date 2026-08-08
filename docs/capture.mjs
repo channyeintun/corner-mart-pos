@@ -127,8 +127,20 @@ async function click(selector) {
   await sleep(1400);
 }
 
+// Page scripts are wrapped in a function so each call gets its own scope —
+// Runtime.evaluate shares one global lexical scope, and a second `const f`
+// would otherwise throw. Exceptions are reported rather than swallowed: a step
+// that quietly does nothing produces a screenshot of the wrong thing, which is
+// worse than a failed run.
 async function evaluate(expression) {
-  await send('Runtime.evaluate', { expression });
+  const { exceptionDetails } = await send('Runtime.evaluate', {
+    expression: `(() => { ${expression} })()`,
+  });
+  if (exceptionDetails) {
+    throw new Error(
+      `page script failed: ${exceptionDetails.exception?.description || exceptionDetails.text}`,
+    );
+  }
   await sleep(900);
 }
 
@@ -153,11 +165,118 @@ async function prepareTill() {
   }
   await goto('/register');
   await evaluate(`
-    // Cola, crisps, milk — a basket that shows a few different lines.
-    [0, 1, 4].forEach((i, n) => setTimeout(
+    // Chewing gum, two colas, milk. Two of the same line is deliberate: it is
+    // what makes the multibuy fire, so the till shot shows a promotion working
+    // rather than merely configured.
+    [0, 4, 4, 14].forEach((i, n) => setTimeout(
       () => document.querySelectorAll('.tile')[i]?.click(), n * 450));
   `);
-  await sleep(2200);
+  await sleep(2600);
+}
+
+// A shop with no offers running has nothing to photograph, so the tour sets up
+// one of each kind — a multibuy, a category percentage, and one scheduled for
+// next week — through the same dialog a shopkeeper would use.
+async function preparePromotions() {
+  await goto('/promotions');
+  const existing = await send('Runtime.evaluate', {
+    expression: `document.querySelectorAll('#promotion-list tbody tr').length`,
+    returnByValue: true,
+  });
+  if (existing.result.value > 0) return;
+
+  // Products and categories are chosen by name rather than id: a reseed
+  // renumbers the rows, and a screenshot tour should survive that.
+  const offers = [
+    `f.querySelector('[name=name]').value = 'Cola 2 for 3';
+     setKind('bundle');
+     pick('[name=product_id]', 'Cola 500ml');
+     f.querySelector('[name=bundle_qty]').value = '2';
+     f.querySelector('[name=bundle_price]').value = '3.00';`,
+
+    `f.querySelector('[name=name]').value = 'Chocolate week';
+     setKind('percent_off');
+     f.querySelector('[name=scope]').value = 'category';
+     pick('[name=category_id]', 'Confectionery');
+     f.querySelector('[name=percent]').value = '15';`,
+
+    `f.querySelector('[name=name]').value = 'Half-term lunch deal';
+     setKind('sale_price');
+     pick('[name=product_id]', 'Chicken Salad Sandwich');
+     f.querySelector('[name=price]').value = '3.49';
+     f.querySelector('[name=starts_on]').value = plusDays(7);
+     f.querySelector('[name=ends_on]').value = plusDays(14);`,
+  ];
+
+  for (const fill of offers) {
+    await click('[hx-get="/promotions/new"]');
+    await evaluate(`
+      const f = document.querySelector('dialog.modal form');
+      const setKind = (v) => {
+        const k = f.querySelector('[data-promo-kind]');
+        k.value = v; k.dispatchEvent(new Event('change', {bubbles:true}));
+      };
+      const pick = (sel, label) => {
+        const s = f.querySelector(sel);
+        const o = [...s.options].find((o) => o.textContent.trim().startsWith(label));
+        if (o) s.value = o.value;
+        s.dispatchEvent(new Event('change', {bubbles:true}));
+      };
+      const plusDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+      ${fill}
+      f.requestSubmit();
+    `);
+  }
+}
+
+// Raise the orders the worksheet suggests and take a delivery against one of
+// them, so the purchasing shots show a shop mid-cycle rather than an empty one.
+async function preparePurchasing() {
+  await evaluate(`document.getElementById('replenish-form')?.requestSubmit()`);
+  await sleep(1600);
+
+  await goto('/purchasing');
+  const first = await send('Runtime.evaluate', {
+    expression: `document.querySelector('a[href^="/purchasing/"]:not([href*="replenishment"])')
+                 ?.getAttribute('href') || ''`,
+    returnByValue: true,
+  });
+  if (!first.result.value) {
+    console.error('no purchase order was raised — skipping the order shot');
+    return '';
+  }
+
+  await goto(first.result.value);
+  // Part of the delivery turns up and the rest does not — which is the normal
+  // case, and the one the page has to explain well.
+  await evaluate(`
+    document.querySelectorAll('input[name=qty_received]').forEach((box, i) => {
+      const outstanding = Number(box.value) || 0;
+      box.value = i === 0 ? Math.ceil(outstanding * 0.6) : (i < 3 ? outstanding : 0);
+    });
+    document.querySelector('#po-detail form')?.requestSubmit();
+  `);
+  await sleep(1600);
+  return first.result.value;
+}
+
+// Ring up and pay for the promoted basket, so the receipt shot is a real one
+// that shows what the offer was worth.
+async function sellPromotedBasket() {
+  await goto('/register');
+  await evaluate(`
+    [4, 4].forEach((i, n) => setTimeout(
+      () => document.querySelectorAll('.tile')[i]?.click(), n * 450));
+  `);
+  await sleep(1800);
+  await click('[data-shortcut="pay"]');
+  await evaluate(`
+    const cash = document.getElementById('tender-cash');
+    if (cash) { cash.value = '10.00'; cash.dispatchEvent(new Event('input', {bubbles:true})); }
+    document.querySelector('dialog.modal form')?.requestSubmit();
+  `);
+  await sleep(1600);
+  await evaluate(`document.querySelector('dialog.modal')?.close()`);
 }
 
 // --- the tour ---------------------------------------------------------------
@@ -170,6 +289,7 @@ await send('Network.setCookie', {
   name: 'pos_session', value: SESSION, domain: 'localhost', path: '/',
 });
 
+await preparePromotions();
 await prepareTill();
 
 await goto('/');
@@ -216,8 +336,33 @@ await click('#inventory-results tbody tr button');
 await shot('stock-adjust');
 await evaluate(`document.querySelector('dialog.modal')?.close()`);
 
+// The worksheet is shot before anything is raised from it, so the suggestions
+// are the ones the arithmetic actually produced. It is filtered to one supplier
+// first: the whole list runs past the height cap, and a shot that loses its own
+// totals and its "raise orders" button is not showing the thing it is about.
+await goto('/purchasing/replenishment');
+const supplier = await send('Runtime.evaluate', {
+  expression: `(() => {
+    const s = document.querySelector('[name=supplier]');
+    const o = [...s.options].find((o) => o.textContent.includes('Northgate'))
+           || s.options[1];
+    return o ? o.value : '';
+  })()`,
+  returnByValue: true,
+});
+await goto(`/purchasing/replenishment?supplier=${supplier.result.value}`);
+await shot('replenishment', { fullPage: true });
+
+await goto('/purchasing/replenishment');
+const orderPath = await preparePurchasing();
+
 await goto('/purchasing');
 await shot('purchasing', { fullPage: true });
+
+if (orderPath) {
+  await goto(orderPath);
+  await shot('purchase-order', { fullPage: true });
+}
 
 await goto('/sales?period=all');
 await shot('sales', { fullPage: true });
@@ -276,6 +421,24 @@ await send('Network.setCookie', {
   name: 'pos_lang', value: 'en', domain: 'localhost', path: '/',
 });
 await goto('/register');
+
+// Sell the promoted basket. It has to happen after every shot that needs
+// something in the till, and before the promotions page, which is only worth
+// photographing once its "used this month" column has something in it.
+await sellPromotedBasket();
+
+await goto('/promotions');
+await shot('promotions', { fullPage: true });
+
+await click('[hx-get="/promotions/new"]');
+await evaluate(`
+  const f = document.querySelector('dialog.modal form');
+  f.querySelector('[name=name]').value = 'Weekend cola';
+  const k = f.querySelector('[data-promo-kind]');
+  k.value = 'bundle'; k.dispatchEvent(new Event('change', {bubbles:true}));
+`);
+await shot('promotion-form');
+await evaluate(`document.querySelector('dialog.modal')?.close()`);
 
 // The receipt renders on its own minimal page. Read the id off the sales list
 // rather than hardcoding one, so a reseed doesn't quietly break the shot.

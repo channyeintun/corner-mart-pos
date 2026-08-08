@@ -34,6 +34,39 @@
 {{- end}}
 {{end}}
 
+{{/* The offer running on a product, said the way a shelf ticket would say it.
+     Takes "P" (a promotion) and "Currency", because the wording differs per
+     language and the symbol belongs in a different place in each. */}}
+{{define "promo_chip"}}
+{{- $p := .P -}}
+{{- if $p.IsSalePrice}}<span class="promo">{{t "promotions.sale"}} {{.Currency}}{{money $p.Price}}</span>
+{{- else if $p.IsPercentOff}}<span class="promo">{{t "promotions.n_percent_off" $p.Percent}}</span>
+{{- else if $p.IsBundle}}<span class="promo">{{t "promotions.n_for_x" (qty $p.BundleQty) (printf "%s%s" .Currency (money $p.BundlePrice))}}</span>
+{{- end}}
+{{end}}
+
+{{/* When a promotion runs. Both bounds are inclusive, so "until 5 June" means
+     it is still on all day on the 5th. */}}
+{{define "promo_window"}}
+{{- if and .StartsOn .EndsOn}}{{dateShort (ptrTime .StartsOn)}} – {{date (ptrTime .EndsOn)}}
+{{- else if .StartsOn}}{{t "promotions.from"}} {{date (ptrTime .StartsOn)}}
+{{- else if .EndsOn}}{{t "promotions.until"}} {{date (ptrTime .EndsOn)}}
+{{- else}}{{t "promotions.no_end_date"}}
+{{- end}}
+{{end}}
+
+{{/* Worked out from the dates every time it is asked, never stored: a
+     promotion that ended last night says so this morning without anything
+     having had to run overnight to tell it. */}}
+{{define "promo_status"}}
+{{- $s := .StatusNow -}}
+{{- if eq $s "running"}}<span class="badge" data-tone="ok">{{t "promotions.running"}}</span>
+{{- else if eq $s "scheduled"}}<span class="badge" data-tone="info">{{t "promotions.scheduled"}}</span>
+{{- else if eq $s "ended"}}<span class="badge">{{t "promotions.ended"}}</span>
+{{- else}}<span class="badge" data-tone="low">{{t "promotions.paused"}}</span>
+{{- end}}
+{{end}}
+
 {{define "postatus"}}
 {{- if eq .Status "received"}}<span class="badge" data-tone="ok">{{t "common.received"}}</span>
 {{- else if eq .Status "partial"}}<span class="badge" data-tone="low">{{t "ui.part_received"}}</span>

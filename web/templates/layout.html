@@ -135,6 +135,7 @@
   {{template "navlink" dict "Href" "/inventory" "Icon" "box" "Label" (t "common.inventory") "Key" "inventory" "Nav" $nav "Badge" .LowStockCount "BadgeTone" "warn"}}
   {{if .User.IsManager}}
     {{template "navlink" dict "Href" "/purchasing" "Icon" "truck" "Label" (t "common.purchasing") "Key" "purchasing" "Nav" $nav}}
+    {{template "navlink" dict "Href" "/promotions" "Icon" "tag" "Label" (t "promotions.promotions") "Key" "promotions" "Nav" $nav}}
   {{end}}
   {{template "navlink" dict "Href" "/customers" "Icon" "users" "Label" (t "customers.customers") "Key" "customers" "Nav" $nav}}
 

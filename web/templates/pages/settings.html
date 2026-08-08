@@ -76,6 +76,33 @@
 
       <hr class="divider mt-4">
 
+      {{/* The three numbers behind every reorder suggestion. They are here
+           rather than hidden in the code because the right answer depends on
+           the shop: a daily bread delivery and a monthly drinks run want very
+           different lead times. */}}
+      <div class="formgrid mt-3">
+        <div class="field">
+          <label for="replenish-window">{{t "settings.sales_history_window"}}</label>
+          <input class="input" id="replenish-window" name="replenish_window_days" inputmode="numeric"
+                 value="{{.Settings.ReplenishWindowDays}}" placeholder=" ">
+          <span class="field__hint">{{t "settings.days_of_sales_used_to_work_out_how_fast"}}</span>
+        </div>
+        <div class="field">
+          <label for="replenish-lead">{{t "settings.supplier_lead_time"}}</label>
+          <input class="input" id="replenish-lead" name="replenish_lead_days" inputmode="numeric"
+                 value="{{.Settings.ReplenishLeadDays}}" placeholder=" ">
+          <span class="field__hint">{{t "settings.days_between_ordering_and_delivery"}}</span>
+        </div>
+        <div class="field">
+          <label for="replenish-cover">{{t "settings.days_of_cover_to_buy"}}</label>
+          <input class="input" id="replenish-cover" name="replenish_cover_days" inputmode="numeric"
+                 value="{{.Settings.ReplenishCoverDays}}" placeholder=" ">
+          <span class="field__hint">{{t "settings.how_long_a_delivery_should_last"}}</span>
+        </div>
+      </div>
+
+      <hr class="divider mt-4">
+
       <div class="switchrow">
         <div class="switchrow__text">
           <strong>{{t "settings.prices_include_tax"}}</strong>

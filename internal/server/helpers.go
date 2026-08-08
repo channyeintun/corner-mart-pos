@@ -97,6 +97,8 @@ func navKey(path string) string {
 		return "sales"
 	case strings.HasPrefix(path, "/products"), strings.HasPrefix(path, "/categories"), strings.HasPrefix(path, "/suppliers"):
 		return "products"
+	case strings.HasPrefix(path, "/promotions"):
+		return "promotions"
 	case strings.HasPrefix(path, "/inventory"):
 		return "inventory"
 	case strings.HasPrefix(path, "/purchasing"):

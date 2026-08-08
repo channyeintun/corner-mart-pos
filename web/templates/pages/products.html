@@ -120,7 +120,11 @@
                   {{else}}<span class="faint">—</span>{{end}}
                 </td>
                 <td class="num muted">{{$.Settings.Currency}}{{money .Cost}}</td>
-                <td class="num bold">{{$.Settings.Currency}}{{money .Price}}</td>
+                <td class="num bold">
+                  {{$.Settings.Currency}}{{money .SellPrice}}
+                  {{if .IsPriceCut}}<div class="tiny faint"><s>{{$.Settings.Currency}}{{money .Price}}</s></div>{{end}}
+                  {{if .HasPromo}}<div class="tiny">{{template "promo_chip" dict "P" .Promo "Currency" $.Settings.Currency}}</div>{{end}}
+                </td>
                 <td class="num">
                   <span class="{{if gt .MarginPct 25.0}}money--pos{{end}}">{{pct .MarginPct}}</span>
                   <div class="tiny faint">{{$.Settings.Currency}}{{money .Margin}}</div>
@@ -267,7 +271,7 @@
         <div class="field">
           <label for="p-reorderqty">{{t "products.reorder_quantity"}}</label>
           <input class="input" id="p-reorderqty" name="reorder_qty" inputmode="decimal" value="{{qty .Product.ReorderQty}}" placeholder=" ">
-          <span class="field__hint">{{t "products.suggested_on_purchase_orders"}}</span>
+          <span class="field__hint">{{t "products.the_pack_the_supplier_sells_orders_round"}}</span>
         </div>
         {{if .IsNew}}
           <div class="field">

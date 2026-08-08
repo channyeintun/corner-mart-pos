@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/channyeintun/pos/internal/money"
+	"github.com/channyeintun/pos/internal/pricing"
 )
 
 // Roles, ordered least to most privileged.
@@ -34,6 +35,14 @@ const (
 	MoveWaste   = "waste"
 	MoveCount   = "count"
 	MoveVoid    = "void"
+)
+
+// How a basket line got its price. An automatic line is re-priced whenever it
+// changes and once more at checkout; a manual one is left exactly as the person
+// at the counter set it.
+const (
+	PricingAuto   = "auto"
+	PricingManual = "manual"
 )
 
 // User is a staff member who can sign in.
@@ -146,7 +155,30 @@ type Product struct {
 	IsActive  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
+
+	// Promo is the offer running on this product today, and ShelfPrice what one
+	// unit costs because of it. Price stays the list price throughout — a
+	// promotion is never allowed to overwrite what is printed on the shelf edge.
+	Promo      *Promotion
+	ShelfPrice money.Amount
 }
+
+// HasPromo reports whether an offer is running on this product.
+func (p Product) HasPromo() bool { return p.Promo != nil }
+
+// SellPrice is what one unit costs right now: the promoted price if a promotion
+// cuts it, the list price otherwise. Anything showing a price to a customer
+// should use this rather than Price.
+func (p Product) SellPrice() money.Amount {
+	if p.ShelfPrice > 0 && p.ShelfPrice < p.Price {
+		return p.ShelfPrice
+	}
+	return p.Price
+}
+
+// IsPriceCut reports whether the shelf price is below the list price, which is
+// what makes a struck-through price worth showing.
+func (p Product) IsPriceCut() bool { return p.SellPrice() < p.Price }
 
 // Margin returns the unit gross margin.
 func (p Product) Margin() money.Amount { return p.Price - p.Cost }
@@ -317,6 +349,22 @@ func (s Sale) ItemCount() float64 {
 	return n
 }
 
+// Savings totals what promotions took off the basket, so the receipt can tell
+// the customer what the offers were worth. It is summed from the lines rather
+// than stored, because the lines are what a refund and a reprint read.
+func (s Sale) Savings() money.Amount {
+	var total money.Amount
+	for _, it := range s.Items {
+		if it.IsPromoted() {
+			total += it.Saving()
+		}
+	}
+	return total
+}
+
+// HasSavings reports whether any line was promoted.
+func (s Sale) HasSavings() bool { return s.Savings() > 0 }
+
 // IsRefundable reports whether any value remains to refund.
 func (s Sale) IsRefundable() bool {
 	return (s.Status == SaleCompleted || s.Status == SalePartialRefund) && s.Refunded < s.Total
@@ -357,6 +405,12 @@ func (s Sale) PaymentSummary() string {
 }
 
 // SaleItem is one line on a sale.
+//
+// The pricing fields are a snapshot, not a lookup. ListPrice is what the shelf
+// said, UnitPrice and Discount are what was actually charged, and PromoLabel is
+// the promotion's name as it read at that moment. A receipt reprinted next year
+// therefore shows the same numbers even if the promotion has since been
+// renamed, switched off, or deleted outright.
 type SaleItem struct {
 	ID          int64
 	SaleID      int64
@@ -366,16 +420,47 @@ type SaleItem struct {
 	Qty         float64
 	RefundedQty float64
 	UnitPrice   money.Amount
+	ListPrice   money.Amount
 	UnitCost    money.Amount
 	Discount    money.Amount
 	TaxRateBP   int64
 	Tax         money.Amount
 	Total       money.Amount
 	Position    int
+
+	PromotionID int64
+	PromoLabel  string
+	// PricingMode is "auto" while the rules own this line, and "manual" once a
+	// person has set its price or discount by hand.
+	PricingMode string
 }
 
 // RefundableQty returns how many units of this line can still be returned.
 func (i SaleItem) RefundableQty() float64 { return i.Qty - i.RefundedQty }
+
+// IsPromoted reports whether a promotion priced this line.
+func (i SaleItem) IsPromoted() bool { return i.PromotionID != 0 || i.PromoLabel != "" }
+
+// IsManuallyPriced reports whether a person overrode the price or discount.
+func (i SaleItem) IsManuallyPriced() bool { return i.PricingMode == PricingManual }
+
+// Shelf is the list price the line came from, falling back to what was charged
+// for lines written before list prices were recorded.
+func (i SaleItem) Shelf() money.Amount {
+	if i.ListPrice > 0 {
+		return i.ListPrice
+	}
+	return i.UnitPrice
+}
+
+// Saving is how much less the customer paid on this line than the shelf price.
+func (i SaleItem) Saving() money.Amount {
+	saving := i.Shelf().Mul(i.Qty) - (i.UnitPrice.Mul(i.Qty) - i.Discount)
+	if saving < 0 {
+		return money.Zero
+	}
+	return saving
+}
 
 // Payment is one tender against a sale.
 type Payment struct {
@@ -502,6 +587,57 @@ func (p PurchaseOrder) IsOpen() bool {
 	return p.Status == "draft" || p.Status == "ordered" || p.Status == "partial"
 }
 
+// IsPartlyReceived reports an order some of which has arrived.
+func (p PurchaseOrder) IsPartlyReceived() bool { return p.Status == "partial" }
+
+// IsLate reports an open order whose expected date has passed. It is the one
+// number the owner wants on the purchasing screen: a delivery that has not
+// turned up is stock the shelf is quietly waiting for.
+func (p PurchaseOrder) IsLate() bool {
+	if !p.IsOpen() || p.ExpectedAt == nil {
+		return false
+	}
+	today := time.Now()
+	due := *p.ExpectedAt
+	return due.Year() < today.Year() ||
+		(due.Year() == today.Year() && due.YearDay() < today.YearDay())
+}
+
+// Outstanding totals the units still to be delivered on this order.
+func (p PurchaseOrder) Outstanding() float64 {
+	var n float64
+	for _, it := range p.Items {
+		if short := it.Outstanding(); short > 0 {
+			n += short
+		}
+	}
+	return n
+}
+
+// ReceivedValue totals what has actually arrived, at the invoiced cost. On a
+// part-delivered order this is the figure that matches the payables entry, not
+// the order value.
+func (p PurchaseOrder) ReceivedValue() money.Amount {
+	var total money.Amount
+	for _, it := range p.Items {
+		total += it.UnitCost.Mul(it.QtyReceived)
+	}
+	return total
+}
+
+// ReceivedPct is how far along the delivery is, for a progress bar.
+func (p PurchaseOrder) ReceivedPct() float64 {
+	var ordered, received float64
+	for _, it := range p.Items {
+		ordered += it.QtyOrdered
+		received += it.QtyReceived
+	}
+	if ordered <= 0 {
+		return 0
+	}
+	return received / ordered * 100
+}
+
 // PurchaseOrderItem is one product line on a purchase order.
 type PurchaseOrderItem struct {
 	ID          int64
@@ -520,6 +656,50 @@ func (i PurchaseOrderItem) Outstanding() float64 { return i.QtyOrdered - i.QtyRe
 
 // LineTotal returns the extended cost of the ordered quantity.
 func (i PurchaseOrderItem) LineTotal() money.Amount { return i.UnitCost.Mul(i.QtyOrdered) }
+
+// Promotion is one offer as the backoffice shows it: the pricing rules' own
+// view of it, plus the names of whatever it points at.
+//
+// The rules themselves live in internal/pricing and nowhere else, so what the
+// screen describes and what the till charges cannot drift apart.
+type Promotion struct {
+	pricing.Promotion
+
+	ProductName  string
+	CategoryName string
+	Notes        string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// Target names the thing the promotion applies to.
+func (p Promotion) Target() string {
+	if p.Scope == pricing.ScopeCategory {
+		return p.CategoryName
+	}
+	return p.ProductName
+}
+
+// IsSalePrice reports a fixed promotional unit price.
+func (p Promotion) IsSalePrice() bool { return p.Kind == pricing.SalePrice }
+
+// IsPercentOff reports a percentage off the line.
+func (p Promotion) IsPercentOff() bool { return p.Kind == pricing.PercentOff }
+
+// IsBundle reports a "buy N for X" offer.
+func (p Promotion) IsBundle() bool { return p.Kind == pricing.Bundle }
+
+// IsCategoryWide reports whether the offer covers a whole product group.
+func (p Promotion) IsCategoryWide() bool { return p.Scope == pricing.ScopeCategory }
+
+// Percent renders the discount rate for display ("12.5").
+func (p Promotion) Percent() string { return money.FormatRate(p.PercentBP) }
+
+// StatusNow is the lifecycle state today, for a badge on the promotions list.
+func (p Promotion) StatusNow() string { return p.Status(time.Now()) }
+
+// IsRunning reports whether the promotion is pricing sales right now.
+func (p Promotion) IsRunning() bool { return p.StatusNow() == pricing.StatusRunning }
 
 // AuditEntry records a notable action for accountability.
 type AuditEntry struct {

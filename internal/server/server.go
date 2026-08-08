@@ -185,10 +185,25 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /purchasing", s.manager(s.getPurchasing))
 	s.mux.HandleFunc("GET /purchasing/new", s.manager(s.getNewPurchaseOrder))
 	s.mux.HandleFunc("GET /purchasing/new/lines", s.manager(s.getPurchaseOrderLines))
+	// Registered before /purchasing/{id} would match it: Go's mux prefers the
+	// more specific pattern, but stating the order keeps it obvious.
+	s.mux.HandleFunc("GET /purchasing/replenishment", s.manager(s.getReplenishment))
+	s.mux.HandleFunc("GET /purchasing/replenishment/rows", s.manager(s.getReplenishmentRows))
+	s.mux.HandleFunc("POST /purchasing/replenishment", s.manager(s.postReplenishmentOrders))
 	s.mux.HandleFunc("POST /purchasing", s.manager(s.postPurchaseOrder))
 	s.mux.HandleFunc("GET /purchasing/{id}", s.manager(s.getPurchaseOrder))
 	s.mux.HandleFunc("POST /purchasing/{id}/receive", s.manager(s.postReceivePurchaseOrder))
 	s.mux.HandleFunc("POST /purchasing/{id}/cancel", s.manager(s.postCancelPurchaseOrder))
+	s.mux.HandleFunc("POST /purchasing/{id}/close", s.manager(s.postClosePurchaseOrder))
+
+	// --- pricing and promotions ---
+	s.mux.HandleFunc("GET /promotions", s.manager(s.getPromotions))
+	s.mux.HandleFunc("GET /promotions/new", s.manager(s.getPromotionForm))
+	s.mux.HandleFunc("POST /promotions", s.manager(s.postPromotion))
+	s.mux.HandleFunc("GET /promotions/{id}/edit", s.manager(s.getPromotionForm))
+	s.mux.HandleFunc("POST /promotions/{id}", s.manager(s.postPromotion))
+	s.mux.HandleFunc("POST /promotions/{id}/active", s.manager(s.postPromotionActive))
+	s.mux.HandleFunc("POST /promotions/{id}/delete", s.manager(s.postDeletePromotion))
 
 	// --- accounting ---
 	s.mux.HandleFunc("GET /accounting", s.manager(s.getAccounting))

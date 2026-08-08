@@ -66,6 +66,12 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 		store.KeyLoyaltyRate:   formString(r, "loyalty_points_per_unit"),
 		store.KeyAgePromptAge:  formString(r, "default_min_age"),
 		store.KeyLanguage:      formString(r, "language"),
+
+		// Out-of-range values are clamped when they are read back, so a typo
+		// here can slow the worksheet down but never break its arithmetic.
+		store.KeyReplenishWindow: formString(r, "replenish_window_days"),
+		store.KeyReplenishLead:   formString(r, "replenish_lead_days"),
+		store.KeyReplenishCover:  formString(r, "replenish_cover_days"),
 	}
 	// An unrecognised tag would silently disable the store default, so pin it
 	// to something we actually ship.

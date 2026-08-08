@@ -7,37 +7,80 @@
         <p>{{t "purchasing.raise_orders_with_your_wholesalers_and"}}</p>
       </div>
       <span class="spacer"></span>
+      <a class="btn" href="/purchasing/replenishment" preload>{{template "icon" "box"}} {{t "replenishment.reorder_worksheet"}}</a>
       <button class="btn btn--primary" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
         {{template "icon" "plus"}} {{t "purchasing.new_purchase_order"}}
       </button>
     </div>
 
-    {{if .LowStock}}
+    {{/* Where the orders stand, in the order the owner would ask: what is
+         still coming, what is late, and what needs buying next. */}}
+    <div class="grid grid--stats">
+      {{template "stat" dict
+          "Label" (t "purchasing.open_orders") "Value" .Summary.OpenOrders
+          "Meta" (printf "%s%s %s" .Settings.Currency (money .Summary.OpenValue) (t "purchasing.on_order_value"))
+          "Tone" "info"}}
+      {{template "stat" dict
+          "Label" (t "purchasing.awaiting_delivery") "Value" (qty .Summary.AwaitingUnits)
+          "Meta" (t "purchasing.n_lines_outstanding" .Summary.AwaitingLines)}}
+      {{template "stat" dict
+          "Label" (t "purchasing.overdue") "Value" .Summary.Overdue
+          "Meta" (t "purchasing.n_due_today" .Summary.DueToday)
+          "Tone" (ternary (gt .Summary.Overdue 0) "danger" "")}}
+      {{template "stat" dict
+          "Label" (t "purchasing.needs_reordering") "Value" .Summary.NeedsReorder
+          "Meta" (t "purchasing.n_out_of_stock" .Summary.OutOfStock)
+          "Tone" (ternary (gt .Summary.OutOfStock 0) "warn" "")}}
+      {{template "stat" dict
+          "Label" (t "purchasing.received_30_days") "Value" (money .Summary.ReceivedValue)
+          "Prefix" .Settings.Currency "Meta" (t "purchasing.at_cost") "Tone" "money"}}
+    </div>
+
+    {{if .Preview}}
       <div class="card">
         <div class="card__head">
-          <h3>{{t "purchasing.n_products_need_reordering" (len .LowStock)}}</h3>
+          <h3>{{t "purchasing.n_products_need_reordering" .Summary.NeedsReorder}}</h3>
           <span class="spacer"></span>
-          <button class="btn btn--sm" hx-get="/purchasing/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">{{t "purchasing.build_an_order"}}</button>
+          <a class="btn btn--sm btn--primary" href="/purchasing/replenishment" preload>{{t "replenishment.open_the_worksheet"}}</a>
         </div>
         <div class="card__body card__body--flush">
           <div class="tablewrap">
             <table class="table">
-              <thead><tr><th>{{t "common.product"}}</th><th>{{t "common.supplier"}}</th><th class="num">{{t "common.on_hand"}}</th><th class="num">{{t "common.reorder_at"}}</th><th class="num">{{t "purchasing.suggested"}}</th><th class="num">{{t "purchasing.est_cost"}}</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>{{t "common.product"}}</th>
+                  <th>{{t "common.supplier"}}</th>
+                  <th class="num">{{t "common.on_hand"}}</th>
+                  <th class="num">{{t "replenishment.on_order"}}</th>
+                  <th class="num">{{t "replenishment.cover"}}</th>
+                  <th class="num">{{t "purchasing.suggested"}}</th>
+                  <th class="num">{{t "purchasing.est_cost"}}</th>
+                </tr>
+              </thead>
               <tbody>
-                {{range .LowStock}}
+                {{range .Preview}}
                   <tr>
-                    <td><a href="/products/{{.ID}}" preload>{{.Emoji}} {{.Name}}</a><div class="tiny faint">{{.SKU}}</div></td>
+                    <td>
+                      <a href="/products/{{.Product.ID}}" preload>{{.Product.Emoji}} {{.Product.Name}}</a>
+                      <div class="tiny faint">{{.Product.SKU}} · {{template "replenish_reason_short" .}}</div>
+                    </td>
                     <td class="small muted">{{default "—" .SupplierName}}</td>
-                    <td class="num">{{template "stockbadge" .}}</td>
-                    <td class="num faint">{{qty .ReorderLevel}}</td>
-                    <td class="num bold">{{qty (orderQty .)}}</td>
-                    <td class="num muted">{{$.Settings.Currency}}{{money (mulMoney .Cost (orderQty .))}}</td>
+                    <td class="num">{{template "stockbadge" .Product}}</td>
+                    <td class="num faint">{{if gt .OnOrder 0.0}}{{qty .OnOrder}}{{else}}—{{end}}</td>
+                    <td class="num small">{{if lt .DaysOfCover 0.0}}<span class="faint">—</span>{{else}}{{t "replenishment.n_days" (qty .DaysOfCover)}}{{end}}</td>
+                    <td class="num bold">{{qty .SuggestQty}}</td>
+                    <td class="num muted">{{$.Settings.Currency}}{{money .LineCost}}</td>
                   </tr>
                 {{end}}
               </tbody>
             </table>
           </div>
         </div>
+        {{if gt .Summary.NeedsReorder (len .Preview)}}
+          <div class="card__foot">
+            <span class="small muted">{{t "replenishment.n_more_on_the_worksheet" (sub .Summary.NeedsReorder (len .Preview))}}</span>
+          </div>
+        {{end}}
       </div>
     {{end}}
 
@@ -64,7 +107,12 @@
                     <td><strong>{{.PONo}}</strong></td>
                     <td>{{.SupplierName}}</td>
                     <td class="small muted nowrap">{{date .CreatedAt}}</td>
-                    <td class="small muted nowrap">{{if .ExpectedAt}}{{date (ptrTime .ExpectedAt)}}{{else}}—{{end}}</td>
+                    <td class="small muted nowrap">
+                      {{if .ExpectedAt}}
+                        {{date (ptrTime .ExpectedAt)}}
+                        {{if .IsLate}}<span class="badge" data-tone="out">{{t "purchasing.late"}}</span>{{end}}
+                      {{else}}—{{end}}
+                    </td>
                     <td>{{template "postatus" .}}</td>
                     <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
                     <td class="shrink"><a class="btn btn--sm" href="/purchasing/{{.ID}}" preload>{{t "common.open"}}</a></td>
@@ -80,6 +128,13 @@
     </div>
   </div>
 </div>
+{{end}}
+
+{{define "replenish_reason_short"}}
+{{- if eq .Reason "out_of_stock"}}{{t "replenishment.reason_out_of_stock"}}
+{{- else if eq .Reason "below_level"}}{{t "replenishment.reason_below_level"}}
+{{- else if eq .Reason "runs_out"}}{{t "replenishment.reason_runs_out"}}
+{{- end}}
 {{end}}
 
 {{define "po_form"}}
@@ -125,21 +180,30 @@
   {{if .Lines}}
     <div class="tablewrap">
       <table class="table">
-        <thead><tr><th>{{t "common.product"}}</th><th class="num">{{t "common.on_hand"}}</th><th class="num">{{t "purchasing.order_qty"}}</th><th class="num">{{t "common.unit_cost"}}</th></tr></thead>
+        <thead>
+          <tr>
+            <th>{{t "common.product"}}</th>
+            <th class="num">{{t "common.on_hand"}}</th>
+            <th class="num">{{t "replenishment.on_order"}}</th>
+            <th class="num">{{t "purchasing.order_qty"}}</th>
+            <th class="num">{{t "common.unit_cost"}}</th>
+          </tr>
+        </thead>
         <tbody>
           {{range .Lines}}
             <tr>
               <td>
-                {{.Emoji}} {{.Name}}
-                <div class="tiny faint">{{.SKU}}</div>
-                <input type="hidden" name="product_id" value="{{.ID}}">
+                {{.Product.Emoji}} {{.Product.Name}}
+                <div class="tiny faint">{{.Product.SKU}} · {{template "replenish_reason_short" .}}</div>
+                <input type="hidden" name="product_id" value="{{.Product.ID}}">
               </td>
-              <td class="num">{{qty .StockQty}}</td>
+              <td class="num">{{qty .OnHand}}</td>
+              <td class="num faint">{{if gt .OnOrder 0.0}}{{qty .OnOrder}}{{else}}—{{end}}</td>
               <td class="num" style="width: 7rem">
-                <input class="input input--money" name="qty" type="number" step="any" min="0" value="{{qty (orderQty .)}}">
+                <input class="input input--money" name="qty" type="number" step="any" min="0" value="{{qty .SuggestQty}}">
               </td>
               <td class="num" style="width: 8rem">
-                <input class="input input--money" name="unit_cost" inputmode="decimal" value="{{moneyRaw .Cost}}">
+                <input class="input input--money" name="unit_cost" inputmode="decimal" value="{{moneyRaw .UnitCost}}">
               </td>
             </tr>
           {{end}}

@@ -81,7 +81,13 @@
             <span class="tile__emoji">{{.Tile}}</span>
           {{end}}
           <span class="tile__name">{{.Name}}</span>
-          <span class="tile__price">{{$.Settings.Currency}}{{money .Price}}</span>
+          <span class="tile__price">
+            {{$.Settings.Currency}}{{money .SellPrice}}
+            {{if .IsPriceCut}}<s class="tile__was">{{$.Settings.Currency}}{{money .Price}}</s>{{end}}
+          </span>
+          {{if .HasPromo}}
+            <span class="tile__promo">{{template "promo_chip" dict "P" .Promo "Currency" $.Settings.Currency}}</span>
+          {{end}}
           {{if .IsAgeRestricted}}<span class="tile__flag">{{if .MinAge}}{{.MinAge}}+{{else}}{{t "register.id"}}{{end}}</span>{{end}}
         </button>
       {{end}}
@@ -115,9 +121,15 @@
                 <span class="resultrow__emoji">{{.Tile}}</span>
                 <span class="resultrow__body">
                   <strong>{{.Name}}</strong>
-                  <span>{{.SKU}}{{if .Barcode}} · {{.Barcode}}{{end}} · {{template "stockbadge" .}}</span>
+                  <span>
+                    {{.SKU}}{{if .Barcode}} · {{.Barcode}}{{end}} · {{template "stockbadge" .}}
+                    {{if .HasPromo}}{{template "promo_chip" dict "P" .Promo "Currency" $.Settings.Currency}}{{end}}
+                  </span>
                 </span>
-                <span class="resultrow__price">{{$.Settings.Currency}}{{money .Price}}</span>
+                <span class="resultrow__price">
+                  {{$.Settings.Currency}}{{money .SellPrice}}
+                  {{if .IsPriceCut}}<s class="tiny faint">{{$.Settings.Currency}}{{money .Price}}</s>{{end}}
+                </span>
               </button>
             {{end}}
           </div>
@@ -157,7 +169,10 @@
   {{if .Cart.Items}}
     {{range .Cart.Items}}
       <div class="line">
-        <span class="line__name">{{.Name}}</span>
+        <span class="line__name">
+          {{.Name}}
+          {{if .IsPromoted}}<span class="line__promo" title="{{t "register.promotion_applied"}}">{{template "icon" "tag"}} {{.PromoLabel}}</span>{{end}}
+        </span>
         <span class="line__total">{{$.Settings.Currency}}{{money .Total}}</span>
         <div class="line__meta">
           <span class="stepper">
@@ -173,8 +188,12 @@
                     hx-select-oob="#cart-summary,#cart-head-count"
                     hx-swap="outerHTML show:none">+</button>
           </span>
-          <span>× {{$.Settings.Currency}}{{money .UnitPrice}}</span>
+          <span>
+            × {{$.Settings.Currency}}{{money .UnitPrice}}
+            {{if lt (cents .UnitPrice) (cents .Shelf)}}<s class="faint">{{$.Settings.Currency}}{{money .Shelf}}</s>{{end}}
+          </span>
           {{if .Discount}}<span class="line__discount">−{{$.Settings.Currency}}{{money .Discount}}</span>{{end}}
+          {{if .IsManuallyPriced}}<span class="tiny faint" title="{{t "register.priced_by_hand_promotions_do_not_apply"}}">{{t "register.manual"}}</span>{{end}}
           <span class="spacer"></span>
           <button type="button" class="btn btn--ghost btn--icon btn--sm" title="{{t "register.change_price_or_discount"}}"
                   hx-get="/register/line/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
@@ -212,6 +231,12 @@
   <div class="sumline"><span>{{t "common.subtotal"}}</span><span class="num">{{.Settings.Currency}}{{money .Cart.Subtotal}}</span></div>
   {{if .Cart.Discount}}
     <div class="sumline sumline--discount"><span>{{t "common.discount"}}</span><span class="num">−{{.Settings.Currency}}{{money .Cart.Discount}}</span></div>
+  {{end}}
+  {{/* A note, not another deduction. Subtotal less discount plus tax already
+       makes the total; what promotions were worth is a different question —
+       a sale price is inside the subtotal, not taken off it. */}}
+  {{if .Cart.HasSavings}}
+    <div class="savedline">{{t "register.promotions_saved_n" (printf "%s%s" .Settings.Currency (money .Cart.Savings))}}</div>
   {{end}}
   <div class="sumline">
     <span>{{if .Settings.TaxInclusive}}{{t "register.includes_tax"}}{{else}}{{t "common.tax"}}{{end}}</span>

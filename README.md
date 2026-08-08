@@ -27,7 +27,8 @@ Every screenshot below is of the running application with that seed data.
 ## Contents
 
 - [At the till](#at-the-till) · [Cash and shifts](#cash-and-shifts) · [Stock](#stock)
-- [Buying](#buying) · [Sales history](#sales-history) · [Insight](#insight)
+- [Buying](#buying) · [Pricing and promotions](#pricing-and-promotions)
+- [Sales history](#sales-history) · [Insight](#insight)
 - [Accounting](#accounting) · [Setup](#setup) · [Assistant](#assistant) · [Languages](#languages)
 - [How it is built](#how-it-is-built) · [Configuration](#configuration) · [Tests](#tests)
 
@@ -46,7 +47,7 @@ above the pad show progress without ever displaying the PIN.
 
 ## At the till
 
-![The register: scan box, quick-key grid, and the basket](docs/screenshots/register.png)
+![The register: scan box, quick-key grid, and the basket with offers applied](docs/screenshots/register.png)
 
 The register fills the screen and never scrolls. The scan box is always focused
 — a barcode scanner is just a fast keyboard, so anything typed anywhere lands
@@ -59,6 +60,9 @@ there, and the field takes focus back the moment a dialog closes.
 - **The basket** merges a rescanned item into its existing line rather than
   stacking duplicates, so "×3" reads at a glance. Each line has a stepper, and
   a menu for a price override or a line discount.
+- **Offers** show on the tile and on the line: a cut price with the old one
+  struck through, the name of the offer that did it, and what the basket saved
+  in total. See [Pricing and promotions](#pricing-and-promotions).
 - **Held** in the corner shows parked baskets waiting to be picked back up.
 
 The whole right-hand panel is one server render. A scan, a quantity change, and
@@ -101,10 +105,12 @@ shopping.
 
 ### Receipts
 
-<img src="docs/screenshots/receipt.png" alt="A printed receipt" width="460">
+<img src="docs/screenshots/receipt.png" alt="A printed receipt, showing what each offer saved" width="460">
 
 Print-ready and reprintable from the sales history at any time. The shop name,
-address, tax ID, and footer come from Settings.
+address, tax ID, and footer come from Settings. Any line an offer priced names
+it and says what it saved, from the snapshot on the line rather than a lookup —
+so a reprint years later still reads exactly as it did on the day.
 
 ---
 
@@ -181,11 +187,50 @@ it is age restricted, and whether it prompts for a price at the till.
 
 ## Buying
 
-![Purchasing: reorder suggestions and purchase orders](docs/screenshots/purchasing.png)
+![Purchasing: where the orders stand, and what needs buying next](docs/screenshots/purchasing.png)
 
-The top of the page is the shopping list: everything at or below its reorder
-level, with a suggested quantity and what it will cost. Raising an order
-pre-fills from it, grouped by supplier.
+The purchasing page answers "where do my orders stand": what is open, what is
+still to be delivered, what is late, and how much needs buying. Underneath is a
+preview of the reorder worksheet, which is where the buying actually happens.
+
+### The reorder worksheet
+
+![The reorder worksheet: velocity, cover, and a suggested quantity per line](docs/screenshots/replenishment.png)
+
+The worksheet is four numbers a shopkeeper already has in their head, written
+out so the answer can be checked:
+
+```
+rate   = what sold in the last 30 days ÷ 30      units a day
+cover  = stock on hand ÷ rate                    days before it runs out
+target = rate × (lead time + cover to buy)       where we want to be
+order  = target − (on hand + already on order)   what goes on the order
+```
+
+A product appears on it for one of three reasons, and the reason is printed
+next to it: the shelf is empty, it is at or below the reorder level you set, or
+it is selling fast enough to run out before a delivery could land. Quantities
+round up to whole packs, because a case of 24 cannot be ordered as 11.
+
+Two things it deliberately does not do. It never forecasts — a corner shop's
+sales are noisy and a trailing average is honest about that where a trend line
+would invent confidence nobody has. And it never counts the same case twice:
+anything already on an open purchase order is subtracted before the arithmetic
+starts, so a delivery that has not turned up yet cannot make you order it again.
+
+The three settings behind it — how far back to read sales, how long the supplier
+takes, and how much shelf life to buy each time — live on the settings page,
+because the right answer differs between a daily bread delivery and a monthly
+drinks run.
+
+Tick the lines you want and the worksheet raises **one order per supplier**. You
+pick products; who sells them is the shop's problem, not yours. The whole split
+happens in one transaction, so a failure never leaves you believing you ordered
+something you did not.
+
+### Receiving
+
+![A part-received order: progress, outstanding lines, and the deliveries behind it](docs/screenshots/purchase-order.png)
 
 Receiving a delivery is where several things happen at once:
 
@@ -194,8 +239,82 @@ Receiving a delivery is where several things happen at once:
 - A supplier invoice is raised with payment terms.
 - The books are posted: inventory up, payables up.
 
-Deliveries can be received in part. Order 24 and take 10, and the order stays
-open showing 14 outstanding, ready for the rest.
+Deliveries can be received in part, which is the normal case rather than the
+exception. Order 24 and take 10, and the order stays open showing 14
+outstanding, the page shows how far along the delivery is, and the worksheet
+knows those 14 are still coming. Every delivery against the order is listed
+underneath, read back out of the stock ledger rather than recorded a second
+time — two records of the same delivery could disagree; one cannot.
+
+When a supplier is never going to send the rest, **close short**. What arrived
+stays received and stays on the books; the undelivered units stop counting as
+"on order", which is what frees the worksheet to buy them from someone else.
+Leaving the order open forever is the worse option: every undelivered unit is
+subtracted from the next suggestion, so an abandoned order quietly stops the
+shop from buying the thing it is short of.
+
+---
+
+## Pricing and promotions
+
+![Promotions: three offers, their state worked out from the dates, and what each gave away](docs/screenshots/promotions.png)
+
+Three kinds of offer, which between them cover what a convenience store actually
+runs:
+
+- **A sale price** — charge 1.49 for something that shelf-edges at 1.99, with a
+  start and end date, or with neither and stop it by hand.
+- **A percentage off** — 10% off one product, or off a whole category.
+- **A multibuy** — 2 for 5.00. The remainder is charged at the shelf price, so
+  five of them is two bundles and a single.
+
+![Setting up a multibuy](docs/screenshots/promotion-form.png)
+
+The dialog asks for a price, a percentage, or a multibuy — never all three —
+because showing the fields that do not apply invites someone to fill one in and
+wonder why it had no effect. Pausing an offer stops it without losing its dates,
+so a weekend deal can be pulled on Saturday and started again next week.
+
+A promotion never rewrites the shelf price. `products.price_cents` stays the
+list price for the whole life of the offer, so when it ends there is nothing to
+put back and no way to forget to.
+
+### Which one wins
+
+Several offers can be aimed at the same product. Exactly one prices a line —
+they never stack, because a stacked discount cannot be explained to a customer
+at the counter and neither can a receipt. The winner is decided by working down
+this list until one candidate is left:
+
+1. Only live offers count: switched on, inside their dates, aimed at this
+   product or its category, and actually cheaper for the quantity being sold.
+2. **The cheapest line total for the customer wins.**
+3. Tie: the offer aimed at the product beats one aimed at its category.
+4. Tie: the higher priority number wins.
+5. Tie: the more recently created offer wins.
+
+A price or discount typed in at the till is not part of this at all. It replaces
+the promotion on that line outright — the person looking at the customer is the
+final authority on what to charge. Clearing a hand-typed discount hands the line
+back to the rules.
+
+The rules live in `internal/pricing`, on their own, with no database and no HTTP
+in them, so "why did this line cost that" has exactly one answer and it is
+readable in full in one file. The same code prices the line when it is added,
+when its quantity changes — a multibuy only exists once the line holds two — and
+once more at checkout, so a basket parked over the end of an offer is charged at
+the price that was valid when it was finally paid for.
+
+### At the till and afterwards
+
+The register grid shows the promoted price with the old one struck through, and
+a chip naming the offer. A basket line carries the promotion's name, and the
+summary says what the offers were worth. The receipt prints the same.
+
+History does not move. Each sale line records the price charged, the list price
+it came from, and the promotion's name as it read at that moment. Delete the
+promotion, rename it, raise the shelf price — a receipt reprinted next year
+still shows what the customer paid, and a refund gives back exactly that.
 
 ---
 
@@ -847,6 +966,24 @@ payment validation, refunds and voids returning stock, shift reconciliation,
 barcode resolution, purchase receiving, and that the reports reconcile with the
 sales they summarise.
 
+Pricing is tested twice over. `internal/pricing` is exercised on its own — every
+kind of offer, the schedule boundaries on both days, and each precedence rule in
+turn, including that the winner may change with the quantity and that two offers
+never stack. The store tests then check the same rules through the till: that a
+sale price is what is charged, that a multibuy appears as the line grows and
+disappears as it shrinks, that a hand-typed price replaces the promotion, and
+that a completed sale keeps its price and the promotion's name after the
+promotion is edited, paused, or deleted outright.
+
+Replenishment is tested against the numbers a shopkeeper would check by hand:
+sales velocity from real sales, the three reasons a product is flagged, rounding
+to whole packs, and — the one that matters most — that quantities already on an
+open order are subtracted, so nothing is ever ordered twice.
+
+`internal/server` boots the whole application against a seeded database and
+fetches every page in both languages. Compiling a template is a build check;
+this is what catches a partial handed the wrong shape or a method that moved.
+
 On the accounting side it checks that unbalanced, one-sided, negative, and
 unknown-account postings are all refused; that posted entries genuinely cannot
 be amended or deleted even from outside the application; that a reversal leaves
@@ -876,12 +1013,17 @@ The assistant screenshot is the one exception: it needs a model running, so it
 is captured separately rather than being part of a tour that must work on a
 machine with no model on it.
 
-The assistant screenshot is the exception: it needs a model running, so it is
-captured separately rather than joining a tour that has to work on a machine
-with no model on it.
-
 [docs/capture.mjs](docs/capture.mjs) drives Chrome over the DevTools protocol —
-same viewport, same theme, same data every time. It opens its own shift and
-fills its own basket, and reads the receipt's sale id off the sales list rather
-than hardcoding one, so the whole set regenerates from a freshly seeded
-database with no clicking beforehand.
+same viewport, same theme, same data every time. The whole set regenerates from
+a freshly seeded database with no clicking beforehand, because the tour sets up
+everything it needs to photograph: it opens a shift, fills a basket, creates one
+promotion of each kind, raises the orders the worksheet suggests, takes a part
+delivery against one of them, and sells the promoted basket so the receipt shot
+is a real sale rather than a mock-up.
+
+Nothing is addressed by id where a name will do — products and categories are
+picked by label and the receipt's sale id is read off the sales list — so a
+reseed renumbering the rows does not quietly break a shot. Page scripts report
+their exceptions rather than swallowing them, since a setup step that silently
+does nothing produces a screenshot of the wrong thing, which is worse than a
+failed run.

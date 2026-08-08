@@ -14,6 +14,7 @@
         <a href="/purchasing" class="btn btn--ghost btn--icon btn--sm" preload>{{template "icon" "arrow-left"}}</a>
         <h2>{{.PO.PONo}}</h2>
         {{template "postatus" .PO}}
+        {{if .PO.IsLate}}<span class="badge" data-tone="out">{{t "purchasing.late"}}</span>{{end}}
       </div>
       <p>
         {{.PO.SupplierName}} {{t "purchase_order.raised_on_by" (date .PO.CreatedAt) .PO.UserName}}
@@ -22,6 +23,14 @@
     </div>
     <span class="spacer"></span>
     <button class="btn" data-print>{{template "icon" "print"}} {{t "common.print"}}</button>
+    {{if .PO.IsPartlyReceived}}
+      <button class="btn"
+              data-confirm="Close {{.PO.PONo}} short? The rest will not be delivered."
+              hx-post="/purchasing/{{.PO.ID}}/close"
+              hx-target="#po-detail" hx-select="#po-detail" hx-swap="outerHTML show:none">
+        {{template "icon" "check"}} {{t "purchase_order.close_short"}}
+      </button>
+    {{end}}
     {{if .PO.IsOpen}}
       <button class="btn btn--danger"
               data-confirm="Cancel {{.PO.PONo}}?"
@@ -32,6 +41,24 @@
 
   {{if .PO.Notes}}<p class="muted small">{{.PO.Notes}}</p>{{end}}
 
+  {{if .PO.IsPartlyReceived}}
+    <div class="card">
+      <div class="card__body">
+        <div class="row row--wrap">
+          <div>
+            <strong>{{t "purchase_order.part_delivered"}}</strong>
+            <p class="small muted">{{t "purchase_order.n_units_still_outstanding" (qty .PO.Outstanding)}}</p>
+          </div>
+          <span class="spacer"></span>
+          <span class="small muted">{{pct .PO.ReceivedPct}} {{t "purchase_order.received_so_far"}}</span>
+        </div>
+        <div class="bar mt-2">
+          <div class="bar__fill" style="width: {{barWidth .PO.ReceivedPct 100}}"></div>
+        </div>
+      </div>
+    </div>
+  {{end}}
+
   <form hx-post="/purchasing/{{.PO.ID}}/receive"
         hx-target="#po-detail" hx-select="#po-detail" hx-swap="outerHTML show:none">
     <input type="hidden" name="_csrf" value="{{.CSRF}}">
@@ -40,7 +67,10 @@
       <div class="card__head">
         <h3>{{t "purchase_order.order_lines"}}</h3>
         <span class="spacer"></span>
-        <span class="small muted">{{t "purchase_order.order_value"}} {{.Settings.Currency}}{{money .PO.Total}}</span>
+        <span class="small muted">
+          {{t "purchase_order.order_value"}} {{.Settings.Currency}}{{money .PO.Total}}
+          {{if .PO.IsPartlyReceived}} · {{t "purchase_order.received_value"}} {{.Settings.Currency}}{{money .PO.ReceivedValue}}{{end}}
+        </span>
       </div>
       <div class="card__body card__body--flush">
         <div class="tablewrap">
@@ -75,8 +105,12 @@
                   <td class="num">{{$.Settings.Currency}}{{money .LineTotal}}</td>
                   {{if $.PO.IsOpen}}
                     <td class="num" style="width: 8rem">
+                      {{/* Pre-filled with what is still owed, because the whole
+                           delivery arriving is the common case — but every box
+                           is editable, so a short delivery is typed in as it
+                           comes off the van rather than fought with. */}}
                       <input class="input input--money" name="qty_received" type="number" step="any" min="0"
-                             value="{{qty .Outstanding}}">
+                             value="{{qty .Outstanding}}" aria-label="{{t "purchase_order.receiving_now"}}">
                     </td>
                   {{end}}
                 </tr>
@@ -98,5 +132,35 @@
       {{end}}
     </div>
   </form>
+
+  {{/* Read back out of the stock ledger, not kept a second time: what the
+       shelf says and what this page says cannot disagree. */}}
+  {{if .Deliveries}}
+    <div class="card">
+      <div class="card__head">
+        <h3>{{t "purchase_order.deliveries"}}</h3>
+        <span class="spacer"></span>
+        <a class="btn btn--ghost btn--sm" href="/inventory/movements?kind=receive" preload>{{t "common.stock_movements"}}</a>
+      </div>
+      <div class="card__body card__body--flush">
+        <div class="tablewrap">
+          <table class="table">
+            <thead><tr><th>{{t "common.when"}}</th><th>{{t "common.product"}}</th><th class="num">{{t "common.quantity"}}</th><th class="num">{{t "common.unit_cost"}}</th><th>{{t "settings.who"}}</th></tr></thead>
+            <tbody>
+              {{range .Deliveries}}
+                <tr>
+                  <td class="small muted nowrap">{{datetime .CreatedAt}}</td>
+                  <td>{{.ProductName}}<div class="tiny faint">{{.SKU}}</div></td>
+                  <td class="num money--pos">+{{qty .QtyDelta}}</td>
+                  <td class="num muted">{{$.Settings.Currency}}{{money .UnitCost}}</td>
+                  <td class="small muted">{{.UserName}}</td>
+                </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {{end}}
 </div>
 {{end}}

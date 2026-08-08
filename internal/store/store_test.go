@@ -184,6 +184,60 @@ func TestBasketDiscountSpreadsAcrossLines(t *testing.T) {
 	}
 }
 
+// sales.discount_cents is what the totals calculation produces — line
+// discounts plus the basket one. It must never be read back as the basket
+// discount, or every later edit takes the line discounts off again.
+func TestDiscountsAreNotTakenOffTwice(t *testing.T) {
+	s, ctx := newTestStore(t)
+	user := testUser(t, s, ctx)
+	p := testProduct(t, s, ctx, "item", 1000, 400, 0, 50)
+
+	cart, _ := s.CurrentCart(ctx, user.ID)
+	if err := s.AddToCart(ctx, cart.ID, p.ID, 2, nil); err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	item := func() models.SaleItem {
+		sale, _ := s.Sale(ctx, cart.ID)
+		return sale.Items[0]
+	}
+
+	if err := s.SetCartLineDiscount(ctx, cart.ID, item().ID, 500); err != nil {
+		t.Fatalf("line discount: %v", err)
+	}
+	sale, _ := s.Sale(ctx, cart.ID)
+	if sale.Total != 1500 {
+		t.Fatalf("total = %s, want 15.00 (20.00 less a 5.00 line discount)", sale.Total)
+	}
+
+	// Nudging the quantity recalculates everything. The 5.00 must come off
+	// once, not once as a line discount and again as a basket one.
+	if err := s.SetCartLineQty(ctx, cart.ID, item().ID, 2); err != nil {
+		t.Fatalf("set qty: %v", err)
+	}
+	if sale, _ = s.Sale(ctx, cart.ID); sale.Total != 1500 {
+		t.Errorf("total = %s after touching the line, want 15.00 — the discount was applied twice", sale.Total)
+	}
+
+	// A real basket discount still stacks on top of the line one, once each.
+	if err := s.SetCartDiscount(ctx, cart.ID, 300); err != nil {
+		t.Fatalf("basket discount: %v", err)
+	}
+	if sale, _ = s.Sale(ctx, cart.ID); sale.Total != 1200 {
+		t.Errorf("total = %s, want 12.00", sale.Total)
+	}
+	if sale.Discount != 800 {
+		t.Errorf("discount = %s, want 8.00 — the line and basket parts together", sale.Discount)
+	}
+	// And it survives another recalculation unchanged.
+	if err := s.SetCartLineQty(ctx, cart.ID, item().ID, 2); err != nil {
+		t.Fatalf("set qty again: %v", err)
+	}
+	if sale, _ = s.Sale(ctx, cart.ID); sale.Total != 1200 || sale.Discount != 800 {
+		t.Errorf("total %s discount %s after a second recalculation, want 12.00 and 8.00",
+			sale.Total, sale.Discount)
+	}
+}
+
 func TestCheckoutRequiresFullPayment(t *testing.T) {
 	s, ctx := newTestStore(t)
 	user := testUser(t, s, ctx)

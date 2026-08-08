@@ -307,7 +307,11 @@ func (s *Server) postLineDiscount(w http.ResponseWriter, r *http.Request) {
 	if pct := formFloat(r, "percent"); pct > 0 {
 		for _, item := range cart.Items {
 			if item.ID == itemID {
-				discount = item.UnitPrice.Mul(item.Qty).Pct(int64(pct * 100))
+				// Off the shelf price, not off a promoted one. "10% off" typed
+				// at the counter means ten percent off the ticket, and taking it
+				// off an already-reduced price would quietly compound two
+				// discounts the cashier only meant to apply one of.
+				discount = item.Shelf().Mul(item.Qty).Pct(int64(pct * 100))
 				break
 			}
 		}

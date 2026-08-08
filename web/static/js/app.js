@@ -358,6 +358,45 @@
     }
   });
 
+  // The header tick on the reorder worksheet takes the whole list at once,
+  // which is what the owner does on a Monday morning: order everything, then
+  // untick the two things they know are already in the back room.
+  document.addEventListener('change', function (evt) {
+    const all = evt.target.closest('[data-select-all]');
+    if (!all) return;
+    const form = document.getElementById(all.dataset.selectAll);
+    if (!form) return;
+    $$('input[type="checkbox"][name="selected"]', form).forEach((box) => {
+      box.checked = all.checked;
+    });
+  });
+
+  // The promotion dialog asks for a price, a percentage, or a multibuy — never
+  // all three. Showing the fields that do not apply invites someone to fill one
+  // in and wonder why it had no effect.
+  function syncPromotionForm(root) {
+    const scope = $('[data-promo-scope]', root);
+    const kind = $('[data-promo-kind]', root);
+    if (!scope || !kind) return;
+    $$('[data-promo-target]', root).forEach((el) => {
+      el.classList.toggle('hidden', el.dataset.promoTarget !== scope.value);
+    });
+    $$('[data-promo-field]', root).forEach((el) => {
+      el.classList.toggle('hidden', el.dataset.promoField !== kind.value);
+    });
+  }
+
+  document.addEventListener('change', function (evt) {
+    if (!evt.target.matches('[data-promo-scope], [data-promo-kind]')) return;
+    syncPromotionForm(evt.target.closest('form') || document);
+  });
+
+  // Run it once whenever the dialog lands, since it is swapped in by htmx
+  // rather than being on the page at load.
+  document.addEventListener('htmx:afterSettle', function () {
+    $$('[data-promo-kind]').forEach((el) => syncPromotionForm(el.closest('form')));
+  });
+
   // Live change-due maths in the payment dialog. The server re-checks it, but
   // the cashier needs the number before they commit.
   document.addEventListener('input', function (evt) {

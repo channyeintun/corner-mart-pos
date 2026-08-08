@@ -104,12 +104,35 @@ func (s *Server) getProduct(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
+	onOrder, err := s.store.OnOrder(r.Context(), product.ID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	// Offers aimed straight at this product and offers it inherits from its
+	// category, together: "why is this ringing up at 1.49" is one question.
+	promos, err := s.store.Promotions(r.Context(), store.PromotionFilter{ProductID: product.ID})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if product.CategoryID != 0 {
+		byCategory, err := s.store.Promotions(r.Context(), store.PromotionFilter{CategoryID: product.CategoryID})
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		promos = append(promos, byCategory...)
+	}
+
 	s.renderPage(w, r, "product_detail", map[string]any{
-		"Title":     product.Name,
-		"Nav":       "products",
-		"Product":   product,
-		"Barcodes":  barcodes,
-		"Movements": movements,
+		"Title":      product.Name,
+		"Nav":        "products",
+		"Product":    product,
+		"Barcodes":   barcodes,
+		"Movements":  movements,
+		"OnOrder":    onOrder,
+		"Promotions": promos,
 	})
 }
 

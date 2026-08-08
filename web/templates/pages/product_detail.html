@@ -24,15 +24,55 @@
     </div>
 
     <div class="grid grid--stats">
-      <div class="stat"><span class="stat__label">{{t "common.retail_price"}}</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Price}}</span><span class="stat__meta">{{if .Product.TaxRateName}}{{.Product.TaxRateName}}{{else}}{{t "common.no_tax"}}{{end}}</span></div>
+      <div class="stat">
+        <span class="stat__label">{{t "common.retail_price"}}</span>
+        <span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.SellPrice}}</span>
+        <span class="stat__meta">
+          {{if .Product.IsPriceCut}}<s>{{.Settings.Currency}}{{money .Product.Price}}</s> · {{end}}
+          {{if .Product.TaxRateName}}{{.Product.TaxRateName}}{{else}}{{t "common.no_tax"}}{{end}}
+        </span>
+      </div>
       <div class="stat" data-tone="info"><span class="stat__label">{{t "common.cost"}}</span><span class="stat__value"><small>{{.Settings.Currency}}</small>{{money .Product.Cost}}</span><span class="stat__meta">{{if .Product.SupplierName}}{{.Product.SupplierName}}{{else}}{{t "product_detail.no_supplier"}}{{end}}</span></div>
       <div class="stat" data-tone="money"><span class="stat__label">{{t "common.margin_2"}}</span><span class="stat__value">{{pct .Product.MarginPct}}</span><span class="stat__meta">{{t "product_detail.margin_per_unit" (printf "%s%s" .Settings.Currency (money .Product.Margin)) .Product.Unit}}</span></div>
       <div class="stat" data-tone="{{if .Product.IsOutOfStock}}danger{{else if .Product.IsLowStock}}warn{{else}}money{{end}}">
         <span class="stat__label">{{t "common.on_hand"}}</span>
         <span class="stat__value">{{qty .Product.StockQty}}</span>
-        <span class="stat__meta">{{t "product_detail.n_at_cost" (printf "%s%s" .Settings.Currency (money .Product.StockValue))}}{{if .Product.ReorderLevel}} {{t "product_detail.reorder_at"}} {{qty .Product.ReorderLevel}}{{end}}</span>
+        <span class="stat__meta">
+          {{t "product_detail.n_at_cost" (printf "%s%s" .Settings.Currency (money .Product.StockValue))}}{{if .Product.ReorderLevel}} {{t "product_detail.reorder_at"}} {{qty .Product.ReorderLevel}}{{end}}
+          {{if gt .OnOrder 0.0}} · {{t "product_detail.n_on_order" (qty .OnOrder)}}{{end}}
+        </span>
       </div>
     </div>
+
+    {{if .Promotions}}
+      <div class="card">
+        <div class="card__head">
+          <h3>{{t "promotions.promotions"}}</h3>
+          <span class="spacer"></span>
+          {{if .User.IsManager}}<a class="btn btn--ghost btn--sm" href="/promotions" preload>{{t "promotions.manage"}}</a>{{end}}
+        </div>
+        <div class="card__body card__body--flush">
+          <div class="tablewrap">
+            <table class="table">
+              <thead><tr><th>{{t "promotions.promotion"}}</th><th>{{t "promotions.offer"}}</th><th>{{t "promotions.runs"}}</th><th>{{t "common.status"}}</th></tr></thead>
+              <tbody>
+                {{range .Promotions}}
+                  <tr>
+                    <td>
+                      <strong>{{.Name}}</strong>
+                      {{if .IsCategoryWide}}<div class="tiny faint">{{t "promotions.via_category" .CategoryName}}</div>{{end}}
+                    </td>
+                    <td class="small">{{template "promo_chip" dict "P" . "Currency" $.Settings.Currency}}</td>
+                    <td class="small muted nowrap">{{template "promo_window" .}}</td>
+                    <td>{{template "promo_status" .}}</td>
+                  </tr>
+                {{end}}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    {{end}}
 
     <div class="grid grid--2">
       <div class="card">

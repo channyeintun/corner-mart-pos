@@ -385,7 +385,10 @@ func (s *Store) Products(ctx context.Context, f ProductFilter) ([]models.Product
 		}
 		out = append(out, p)
 	}
-	return out, wrap("iterate products", rows.Err())
+	if err := rows.Err(); err != nil {
+		return nil, wrap("iterate products", err)
+	}
+	return s.withPricing(ctx, out)
 }
 
 // CountProducts returns how many products match a filter, ignoring paging.
@@ -396,11 +399,18 @@ func (s *Store) CountProducts(ctx context.Context, f ProductFilter) (int, error)
 	return n, wrap("count products", err)
 }
 
-// Product loads one product by ID.
+// Product loads one product by ID, with whatever offer is running on it today.
 func (s *Store) Product(ctx context.Context, id int64) (models.Product, error) {
 	row := s.db.QueryRowContext(ctx, productSelect+` WHERE p.id = ?`, id)
 	p, err := scanProduct(row)
-	return p, wrap("load product", err)
+	if err != nil {
+		return models.Product{}, wrap("load product", err)
+	}
+	priced, err := s.withPricing(ctx, []models.Product{p})
+	if err != nil {
+		return models.Product{}, err
+	}
+	return priced[0], nil
 }
 
 // ProductByBarcode resolves a scanned code, checking the primary barcode, the
@@ -414,7 +424,11 @@ func (s *Store) ProductByBarcode(ctx context.Context, code string) (models.Produ
 
 	row := s.db.QueryRowContext(ctx, productSelect+` WHERE p.barcode = ? AND p.is_active = 1 LIMIT 1`, code)
 	if p, err := scanProduct(row); err == nil {
-		return p, 1, nil
+		priced, err := s.withPricing(ctx, []models.Product{p})
+		if err != nil {
+			return models.Product{}, 0, err
+		}
+		return priced[0], 1, nil
 	}
 
 	var (
@@ -440,7 +454,11 @@ func (s *Store) ProductByBarcode(ctx context.Context, code string) (models.Produ
 	if err != nil {
 		return models.Product{}, 0, fmt.Errorf("lookup barcode %q: %w", code, ErrNotFound)
 	}
-	return p, 1, nil
+	priced, err := s.withPricing(ctx, []models.Product{p})
+	if err != nil {
+		return models.Product{}, 0, err
+	}
+	return priced[0], 1, nil
 }
 
 // SaveProduct inserts or updates a product and returns its ID. Stock is not

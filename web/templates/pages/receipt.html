@@ -30,6 +30,10 @@
 
         <hr class="receipt__rule">
 
+        {{/* Every figure here is read back off the sale line, which recorded
+             the price charged, the shelf price it came from, and the name of
+             the promotion at that moment. A reprint years later says the same
+             thing even if the promotion has since been changed or deleted. */}}
         {{range .Sale.Items}}
           <div class="receipt__item">
             <div class="receipt__row"><span>{{.Name}}</span><span>{{$.Settings.Currency}}{{money .Total}}</span></div>
@@ -37,6 +41,12 @@
               <span>{{qty .Qty}} × {{$.Settings.Currency}}{{money .UnitPrice}}{{if .Discount}} {{t "receipt.less"}} {{$.Settings.Currency}}{{money .Discount}}{{end}}</span>
               <span></span>
             </div>
+            {{if .IsPromoted}}
+              <div class="receipt__row receipt__muted">
+                <span>{{.PromoLabel}}</span>
+                <span>{{t "receipt.saved"}} {{$.Settings.Currency}}{{money .Saving}}</span>
+              </div>
+            {{end}}
           </div>
         {{end}}
 
@@ -49,6 +59,9 @@
           <span>{{.Settings.Currency}}{{money .Sale.Tax}}</span>
         </div>
         <div class="receipt__row receipt__row--big"><span>{{t "receipt.total"}}</span><span>{{.Settings.Currency}}{{money .Sale.Total}}</span></div>
+        {{if .Sale.HasSavings}}
+          <p class="receipt__center"><strong>{{t "receipt.you_saved" (printf "%s%s" .Settings.Currency (money .Sale.Savings))}}</strong></p>
+        {{end}}
 
         <hr class="receipt__rule">
 

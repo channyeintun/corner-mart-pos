@@ -227,7 +227,14 @@ func (s *Server) getPurchasing(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	lowStock, err := s.store.SuggestReorder(r.Context(), 0)
+	summary, err := s.store.PurchasingStatus(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	// A taste of the worksheet, not the whole thing: enough to show the owner
+	// there is something to do, with a link to the page that does it.
+	plan, err := s.store.Replenishment(r.Context(), store.ReplenishFilter{})
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -237,13 +244,129 @@ func (s *Server) getPurchasing(w http.ResponseWriter, r *http.Request) {
 		"Nav":       "purchasing",
 		"Orders":    orders,
 		"Suppliers": suppliers,
-		"LowStock":  lowStock,
+		"Summary":   summary,
+		"Plan":      plan,
+		"Preview":   firstRows(plan.Rows, 6),
 		"Status":    status,
 	})
 }
 
-// getNewPurchaseOrder opens the order builder, pre-filled with everything that
-// is below its reorder level for the chosen supplier.
+// firstRows caps a worksheet preview without the template having to do sums.
+func firstRows(rows []store.ReplenishRow, n int) []store.ReplenishRow {
+	if len(rows) <= n {
+		return rows
+	}
+	return rows[:n]
+}
+
+// replenishmentData builds the reorder worksheet from the request's filters.
+func (s *Server) replenishmentData(r *http.Request) (map[string]any, error) {
+	filter := store.ReplenishFilter{
+		SupplierID: queryInt(r, "supplier"),
+		Search:     queryString(r, "q"),
+		IncludeAll: queryString(r, "show") == "all",
+	}
+	plan, err := s.store.Replenishment(r.Context(), filter)
+	if err != nil {
+		return nil, err
+	}
+	suppliers, err := s.store.Suppliers(r.Context(), false)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"Plan":      plan,
+		"Filter":    filter,
+		"Suppliers": suppliers,
+		"Expected":  time.Now().AddDate(0, 0, plan.LeadDays).Format("2006-01-02"),
+	}, nil
+}
+
+// getReplenishment shows what needs buying and why.
+func (s *Server) getReplenishment(w http.ResponseWriter, r *http.Request) {
+	data, err := s.replenishmentData(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	data["Title"] = s.tr(r).T("replenishment.replenishment")
+	data["Nav"] = "purchasing"
+	s.renderPage(w, r, "replenishment", data)
+}
+
+// getReplenishmentRows re-renders just the worksheet when a filter changes.
+func (s *Server) getReplenishmentRows(w http.ResponseWriter, r *http.Request) {
+	data, err := s.replenishmentData(r)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.renderFragment(w, r, "replenishment", "replenish_results", data)
+}
+
+// postReplenishmentOrders turns the ticked lines into purchase orders, one per
+// supplier. The cashier picks products; who to buy them from is the store's
+// problem, not theirs.
+func (s *Server) postReplenishmentOrders(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+
+	// Only ticked rows are ordered. The quantities travel as a parallel array
+	// keyed by product, so an edited box on an unticked row is simply ignored.
+	chosen := map[int64]bool{}
+	for _, raw := range r.PostForm["selected"] {
+		if id, err := parseInt(raw); err == nil && id != 0 {
+			chosen[id] = true
+		}
+	}
+
+	var lines []store.POLine
+	for i, raw := range r.PostForm["product_id"] {
+		productID, err := parseInt(raw)
+		if err != nil || !chosen[productID] {
+			continue
+		}
+		qty := formIndexFloat(r, "qty", i)
+		if qty <= 0 {
+			continue
+		}
+		cost, _ := money.Parse(formIndex(r, "unit_cost", i))
+		lines = append(lines, store.POLine{ProductID: productID, Qty: qty, UnitCost: cost})
+	}
+
+	var expected *time.Time
+	if raw := formString(r, "expected_at"); raw != "" {
+		if t, err := time.ParseInLocation("2006-01-02", raw, time.Local); err == nil {
+			expected = &t
+		}
+	}
+
+	orders, err := s.store.CreatePurchaseOrdersBySupplier(r.Context(), currentUser(r).ID,
+		expected, formString(r, "notes"), lines)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	for _, po := range orders {
+		s.store.Audit(r.Context(), currentUser(r).ID, "purchase order created", "purchase_order", po.ID,
+			po.PONo+" for "+po.SupplierName)
+	}
+
+	if len(orders) == 1 {
+		s.toast(w, "success", s.tr(r).T("toast.po_raised", orders[0].PONo, orders[0].SupplierName))
+		w.Header().Set("HX-Redirect", fmt.Sprintf("/purchasing/%d", orders[0].ID))
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	s.toast(w, "success", s.tr(r).T("toast.pos_raised", len(orders)))
+	w.Header().Set("HX-Redirect", "/purchasing")
+	w.WriteHeader(http.StatusOK)
+}
+
+// getNewPurchaseOrder opens the order builder, pre-filled with what the
+// worksheet suggests buying from the chosen supplier.
 func (s *Server) getNewPurchaseOrder(w http.ResponseWriter, r *http.Request) {
 	suppliers, err := s.store.Suppliers(r.Context(), false)
 	if err != nil {
@@ -254,7 +377,7 @@ func (s *Server) getNewPurchaseOrder(w http.ResponseWriter, r *http.Request) {
 	if supplierID == 0 && len(suppliers) > 0 {
 		supplierID = suppliers[0].ID
 	}
-	suggestions, err := s.store.SuggestReorder(r.Context(), supplierID)
+	plan, err := s.store.Replenishment(r.Context(), store.ReplenishFilter{SupplierID: supplierID})
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -262,21 +385,21 @@ func (s *Server) getNewPurchaseOrder(w http.ResponseWriter, r *http.Request) {
 	s.renderFragment(w, r, "purchasing", "po_form", map[string]any{
 		"Suppliers":  suppliers,
 		"SupplierID": supplierID,
-		"Lines":      suggestions,
-		"Expected":   time.Now().AddDate(0, 0, 3).Format("2006-01-02"),
+		"Lines":      plan.Rows,
+		"Expected":   time.Now().AddDate(0, 0, plan.LeadDays).Format("2006-01-02"),
 	})
 }
 
 // getPurchaseOrderLines refreshes just the line list when the supplier changes.
 func (s *Server) getPurchaseOrderLines(w http.ResponseWriter, r *http.Request) {
 	supplierID := queryInt(r, "supplier_id")
-	suggestions, err := s.store.SuggestReorder(r.Context(), supplierID)
+	plan, err := s.store.Replenishment(r.Context(), store.ReplenishFilter{SupplierID: supplierID})
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	s.renderFragment(w, r, "purchasing", "po_lines", map[string]any{
-		"Lines":      suggestions,
+		"Lines":      plan.Rows,
 		"SupplierID": supplierID,
 	})
 }
@@ -318,17 +441,29 @@ func (s *Server) postPurchaseOrder(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+// purchaseOrderData loads an order with the deliveries booked against it.
+func (s *Server) purchaseOrderData(r *http.Request, poID int64) (map[string]any, error) {
+	po, err := s.store.PurchaseOrder(r.Context(), poID)
+	if err != nil {
+		return nil, err
+	}
+	deliveries, err := s.store.PurchaseOrderDeliveries(r.Context(), poID)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"PO": po, "Deliveries": deliveries}, nil
+}
+
 func (s *Server) getPurchaseOrder(w http.ResponseWriter, r *http.Request) {
-	po, err := s.store.PurchaseOrder(r.Context(), pathID(r, "id"))
+	data, err := s.purchaseOrderData(r, pathID(r, "id"))
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	s.renderPage(w, r, "purchase_order", map[string]any{
-		"Title": po.PONo,
-		"Nav":   "purchasing",
-		"PO":    po,
-	})
+	po := data["PO"].(models.PurchaseOrder)
+	data["Title"] = po.PONo
+	data["Nav"] = "purchasing"
+	s.renderPage(w, r, "purchase_order", data)
 }
 
 func (s *Server) postReceivePurchaseOrder(w http.ResponseWriter, r *http.Request) {
@@ -353,14 +488,19 @@ func (s *Server) postReceivePurchaseOrder(w http.ResponseWriter, r *http.Request
 		s.fail(w, r, err)
 		return
 	}
-	po, err := s.store.PurchaseOrder(r.Context(), poID)
+	data, err := s.purchaseOrderData(r, poID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	po := data["PO"].(models.PurchaseOrder)
 	s.store.Audit(r.Context(), currentUser(r).ID, "goods received", "purchase_order", poID, po.PONo)
-	s.toast(w, "success", s.tr(r).T("toast.stock_received", po.PONo))
-	s.renderFragment(w, r, "purchase_order", "po_detail", map[string]any{"PO": po})
+	if po.Status == "partial" {
+		s.toast(w, "success", s.tr(r).T("toast.stock_part_received", po.PONo))
+	} else {
+		s.toast(w, "success", s.tr(r).T("toast.stock_received", po.PONo))
+	}
+	s.renderFragment(w, r, "purchase_order", "po_detail", data)
 }
 
 func (s *Server) postCancelPurchaseOrder(w http.ResponseWriter, r *http.Request) {
@@ -373,11 +513,36 @@ func (s *Server) postCancelPurchaseOrder(w http.ResponseWriter, r *http.Request)
 		s.fail(w, r, err)
 		return
 	}
-	po, err := s.store.PurchaseOrder(r.Context(), poID)
+	data, err := s.purchaseOrderData(r, poID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	po := data["PO"].(models.PurchaseOrder)
+	s.store.Audit(r.Context(), currentUser(r).ID, "purchase order cancelled", "purchase_order", poID, po.PONo)
 	s.toast(w, "info", s.tr(r).T("toast.po_cancelled", po.PONo))
-	s.renderFragment(w, r, "purchase_order", "po_detail", map[string]any{"PO": po})
+	s.renderFragment(w, r, "purchase_order", "po_detail", data)
+}
+
+// postClosePurchaseOrder settles an order the supplier will not finish, so the
+// units it is still promising stop counting against the next reorder.
+func (s *Server) postClosePurchaseOrder(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	poID := pathID(r, "id")
+	if err := s.store.ClosePurchaseOrder(r.Context(), poID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	data, err := s.purchaseOrderData(r, poID)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	po := data["PO"].(models.PurchaseOrder)
+	s.store.Audit(r.Context(), currentUser(r).ID, "purchase order closed short", "purchase_order", poID, po.PONo)
+	s.toast(w, "info", s.tr(r).T("toast.po_closed_short", po.PONo))
+	s.renderFragment(w, r, "purchase_order", "po_detail", data)
 }

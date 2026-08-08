@@ -149,9 +149,13 @@ func (s *Store) CountStock(ctx context.Context, productID int64, counted float64
 type MovementFilter struct {
 	ProductID int64
 	Kind      string
-	From      *time.Time
-	To        *time.Time
-	Limit     int
+	// RefType and RefID pull out the movements one document caused — every
+	// delivery booked against a purchase order, say.
+	RefType string
+	RefID   int64
+	From    *time.Time
+	To      *time.Time
+	Limit   int
 }
 
 // StockMovements returns ledger entries newest first.
@@ -167,6 +171,14 @@ func (s *Store) StockMovements(ctx context.Context, f MovementFilter) ([]models.
 	if f.Kind != "" {
 		clauses = append(clauses, "m.kind = ?")
 		args = append(args, f.Kind)
+	}
+	if f.RefType != "" {
+		clauses = append(clauses, "m.ref_type = ?")
+		args = append(args, f.RefType)
+	}
+	if f.RefID > 0 {
+		clauses = append(clauses, "m.ref_id = ?")
+		args = append(args, f.RefID)
 	}
 	if f.From != nil {
 		clauses = append(clauses, "m.created_at >= ?")
@@ -326,53 +338,139 @@ func (s *Store) CreatePurchaseOrder(ctx context.Context, supplierID, userID int6
 	if supplierID == 0 {
 		return models.PurchaseOrder{}, fmt.Errorf("create purchase order: %w: choose a supplier", ErrConflict)
 	}
-	if len(lines) == 0 {
+	if !hasOrderableLine(lines) {
 		return models.PurchaseOrder{}, fmt.Errorf("create purchase order: %w: add at least one product", ErrConflict)
 	}
 
 	var id int64
 	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
-		seq, err := nextCounter(ctx, tx, "po")
-		if err != nil {
-			return err
-		}
-		poNo := fmt.Sprintf("PO-%05d", seq)
-
-		var total money.Amount
-		for _, l := range lines {
-			total += l.UnitCost.Mul(l.Qty)
-		}
-
-		res, err := tx.ExecContext(ctx, `
-			INSERT INTO purchase_orders (po_no, supplier_id, status, total_cents, expected_at, notes, user_id, created_at)
-			VALUES (?, ?, 'ordered', ?, ?, ?, ?, ?)`,
-			poNo, supplierID, int64(total), timeArg(expected), notes, userID, nowString())
-		if err != nil {
-			return wrap("insert purchase order", err)
-		}
-		id, _ = res.LastInsertId()
-
-		stmt, err := tx.PrepareContext(ctx, `
-			INSERT INTO purchase_order_items (po_id, product_id, qty_ordered, qty_received, unit_cost_cents)
-			VALUES (?, ?, ?, 0, ?)`)
-		if err != nil {
-			return wrap("prepare purchase order item", err)
-		}
-		defer stmt.Close()
-		for _, l := range lines {
-			if l.Qty <= 0 {
-				continue
-			}
-			if _, err := stmt.ExecContext(ctx, id, l.ProductID, l.Qty, int64(l.UnitCost)); err != nil {
-				return wrap("insert purchase order item", err)
-			}
-		}
-		return nil
+		var err error
+		id, err = insertPurchaseOrder(ctx, tx, supplierID, userID, expected, notes, lines)
+		return err
 	})
 	if err != nil {
 		return models.PurchaseOrder{}, err
 	}
 	return s.PurchaseOrder(ctx, id)
+}
+
+// CreatePurchaseOrdersBySupplier turns a basket of replenishment suggestions
+// into one order per supplier.
+//
+// A shop orders from four or five wholesalers, and the worksheet mixes them
+// freely — the owner ticks what is running low, not who sells it. Splitting is
+// therefore done here rather than asked of the owner, and the whole split
+// happens in one transaction: raising two of three orders and then failing
+// would leave the shop believing it had ordered something it had not.
+func (s *Store) CreatePurchaseOrdersBySupplier(ctx context.Context, userID int64, expected *time.Time, notes string, lines []POLine) ([]models.PurchaseOrder, error) {
+	if !hasOrderableLine(lines) {
+		return nil, fmt.Errorf("create purchase orders: %w: choose at least one product to order", ErrConflict)
+	}
+
+	// Group in the order suppliers first appear, so the orders come back in the
+	// same sequence the owner saw on the worksheet.
+	var order []int64
+	grouped := map[int64][]POLine{}
+	for _, l := range lines {
+		if l.Qty <= 0 {
+			continue
+		}
+		var supplierID int64
+		var name string
+		err := s.db.QueryRowContext(ctx,
+			`SELECT COALESCE(supplier_id, 0), name FROM products WHERE id = ?`, l.ProductID).
+			Scan(&supplierID, &name)
+		if err != nil {
+			return nil, wrap("load product supplier", err)
+		}
+		if supplierID == 0 {
+			return nil, fmt.Errorf("create purchase orders: %w: %s has no supplier, set one on the product first",
+				ErrConflict, name)
+		}
+		if _, seen := grouped[supplierID]; !seen {
+			order = append(order, supplierID)
+		}
+		grouped[supplierID] = append(grouped[supplierID], l)
+	}
+
+	var ids []int64
+	err := s.db.Tx(ctx, func(tx *sql.Tx) error {
+		ids = ids[:0]
+		for _, supplierID := range order {
+			id, err := insertPurchaseOrder(ctx, tx, supplierID, userID, expected, notes, grouped[supplierID])
+			if err != nil {
+				return err
+			}
+			ids = append(ids, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]models.PurchaseOrder, 0, len(ids))
+	for _, id := range ids {
+		po, err := s.PurchaseOrder(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, po)
+	}
+	return out, nil
+}
+
+// insertPurchaseOrder writes one order and its lines inside an open
+// transaction. Both entry points share it so a document number is allocated the
+// same way whichever screen raised the order.
+func insertPurchaseOrder(ctx context.Context, tx *sql.Tx, supplierID, userID int64, expected *time.Time, notes string, lines []POLine) (int64, error) {
+	seq, err := nextCounter(ctx, tx, "po")
+	if err != nil {
+		return 0, err
+	}
+	poNo := fmt.Sprintf("PO-%05d", seq)
+
+	var total money.Amount
+	for _, l := range lines {
+		if l.Qty > 0 {
+			total += l.UnitCost.Mul(l.Qty)
+		}
+	}
+
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO purchase_orders (po_no, supplier_id, status, total_cents, expected_at, notes, user_id, created_at)
+		VALUES (?, ?, 'ordered', ?, ?, ?, ?, ?)`,
+		poNo, supplierID, int64(total), timeArg(expected), notes, userID, nowString())
+	if err != nil {
+		return 0, wrap("insert purchase order", err)
+	}
+	id, _ := res.LastInsertId()
+
+	stmt, err := tx.PrepareContext(ctx, `
+		INSERT INTO purchase_order_items (po_id, product_id, qty_ordered, qty_received, unit_cost_cents)
+		VALUES (?, ?, ?, 0, ?)`)
+	if err != nil {
+		return 0, wrap("prepare purchase order item", err)
+	}
+	defer stmt.Close()
+	for _, l := range lines {
+		if l.Qty <= 0 {
+			continue
+		}
+		if _, err := stmt.ExecContext(ctx, id, l.ProductID, l.Qty, int64(l.UnitCost)); err != nil {
+			return 0, wrap("insert purchase order item", err)
+		}
+	}
+	return id, nil
+}
+
+func hasOrderableLine(lines []POLine) bool {
+	for _, l := range lines {
+		if l.Qty > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // ReceiveLine records how much of one ordered line actually arrived.
@@ -384,7 +482,17 @@ type ReceiveLine struct {
 
 // ReceivePurchaseOrder books received goods into stock, updates the order
 // status, and refreshes product costs from the latest invoice price.
+//
+// Partial deliveries are the normal case, not the exception: a wholesaler sends
+// eighteen of the twenty-four cases and the rest next week. Receiving what
+// turned up leaves the order open with the shortfall still showing, so the
+// worksheet knows those units are still coming and does not order them again.
 func (s *Store) ReceivePurchaseOrder(ctx context.Context, poID, userID int64, lines []ReceiveLine) error {
+	for _, l := range lines {
+		if l.Qty < 0 {
+			return fmt.Errorf("receive purchase order: %w: a received quantity cannot be negative", ErrConflict)
+		}
+	}
 	return s.db.Tx(ctx, func(tx *sql.Tx) error {
 		var (
 			status string
@@ -512,11 +620,59 @@ func (s *Store) CancelPurchaseOrder(ctx context.Context, poID int64) error {
 	return nil
 }
 
-// SuggestReorder returns products at or below their reorder level, grouped by
-// supplier so an order can be raised in one step.
-func (s *Store) SuggestReorder(ctx context.Context, supplierID int64) ([]models.Product, error) {
-	f := ProductFilter{Stock: "low", SupplierID: supplierID, Sort: "stock"}
-	return s.Products(ctx, f)
+// ClosePurchaseOrder settles an order the supplier will not finish delivering.
+//
+// The alternative — leaving it open forever — is worse than it sounds: every
+// undelivered unit is counted as "on order", and the reorder worksheet
+// subtracts it, so an abandoned order quietly stops the shop from buying the
+// thing it is short of. Closing it short releases those units. What did arrive
+// stays received, stays in stock, and stays on the books.
+func (s *Store) ClosePurchaseOrder(ctx context.Context, poID int64) error {
+	return s.db.Tx(ctx, func(tx *sql.Tx) error {
+		var (
+			status   string
+			received int
+		)
+		if err := tx.QueryRowContext(ctx, `
+			SELECT status, (SELECT COUNT(*) FROM purchase_order_items WHERE po_id = ? AND qty_received > 0)
+			FROM purchase_orders WHERE id = ?`, poID, poID).Scan(&status, &received); err != nil {
+			return wrap("load purchase order to close", err)
+		}
+		if status != "partial" {
+			return fmt.Errorf("close purchase order: %w: only part-received orders can be closed short (this one is %s)",
+				ErrConflict, status)
+		}
+		if received == 0 {
+			return fmt.Errorf("close purchase order: %w: nothing has arrived, cancel it instead", ErrConflict)
+		}
+
+		// The shortfall is written onto the lines rather than left implied, so
+		// the closed order still reads as what was really bought.
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE purchase_order_items SET qty_ordered = qty_received WHERE po_id = ? AND qty_received < qty_ordered`,
+			poID); err != nil {
+			return wrap("trim undelivered lines", err)
+		}
+		_, err := tx.ExecContext(ctx, `
+			UPDATE purchase_orders
+			SET status = 'received', received_at = COALESCE(received_at, ?),
+			    total_cents = (SELECT COALESCE(SUM(CAST(ROUND(qty_ordered * unit_cost_cents) AS INTEGER)), 0)
+			                   FROM purchase_order_items WHERE po_id = ?)
+			WHERE id = ?`, nowString(), poID, poID)
+		return wrap("close purchase order", err)
+	})
+}
+
+// PurchaseOrderDeliveries lists what actually arrived against an order and
+// when, read back out of the stock ledger rather than kept a second time. Two
+// records of the same delivery could disagree; one cannot.
+func (s *Store) PurchaseOrderDeliveries(ctx context.Context, poID int64) ([]models.StockMovement, error) {
+	return s.StockMovements(ctx, MovementFilter{
+		Kind:    models.MoveReceive,
+		RefType: "purchase_order",
+		RefID:   poID,
+		Limit:   200,
+	})
 }
 
 // nextCounter is the transaction-scoped document number allocator.

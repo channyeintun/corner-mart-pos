@@ -13,6 +13,7 @@ import (
 
 	"github.com/channyeintun/pos/internal/models"
 	"github.com/channyeintun/pos/internal/money"
+	"github.com/channyeintun/pos/internal/pricing"
 )
 
 // A cart is a sale row with status 'held'. The one with an empty hold_label is
@@ -140,7 +141,9 @@ func (s *Store) withSaleDetail(ctx context.Context, sale models.Sale) (models.Sa
 func (s *Store) saleItems(ctx context.Context, saleID int64) ([]models.SaleItem, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, sale_id, COALESCE(product_id, 0), name, sku, qty, refunded_qty,
-		       unit_price_cents, unit_cost_cents, discount_cents, tax_rate_bp, tax_cents, total_cents, position
+		       unit_price_cents, list_price_cents, unit_cost_cents, discount_cents,
+		       tax_rate_bp, tax_cents, total_cents, position,
+		       promotion_id, promotion_label, pricing_mode
 		FROM sale_items WHERE sale_id = ? ORDER BY position, id`, saleID)
 	if err != nil {
 		return nil, wrap("list sale items", err)
@@ -150,14 +153,16 @@ func (s *Store) saleItems(ctx context.Context, saleID int64) ([]models.SaleItem,
 	var out []models.SaleItem
 	for rows.Next() {
 		var (
-			it                                models.SaleItem
-			price, cost, discount, tax, total int64
+			it                                      models.SaleItem
+			price, list, cost, discount, tax, total int64
 		)
 		if err := rows.Scan(&it.ID, &it.SaleID, &it.ProductID, &it.Name, &it.SKU, &it.Qty, &it.RefundedQty,
-			&price, &cost, &discount, &it.TaxRateBP, &tax, &total, &it.Position); err != nil {
+			&price, &list, &cost, &discount, &it.TaxRateBP, &tax, &total, &it.Position,
+			&it.PromotionID, &it.PromoLabel, &it.PricingMode); err != nil {
 			return nil, wrap("scan sale item", err)
 		}
 		it.UnitPrice = money.Amount(price)
+		it.ListPrice = money.Amount(list)
 		it.UnitCost = money.Amount(cost)
 		it.Discount = money.Amount(discount)
 		it.Tax = money.Amount(tax)
@@ -169,8 +174,13 @@ func (s *Store) saleItems(ctx context.Context, saleID int64) ([]models.SaleItem,
 
 // --- cart edits -------------------------------------------------------------
 
-// AddToCart adds a product to the basket, merging with an existing identical
-// line so scanning the same item three times shows "x3" rather than three rows.
+// AddToCart adds a product to the basket, merging with the existing line for
+// the same product so scanning an item three times shows "x3" rather than three
+// rows. Merging is not only tidier: a "2 for 5.00" can only be spotted on a
+// line that knows it holds two.
+//
+// A price typed in by the cashier — an open-price key, a manager's override —
+// starts a line of its own and is left alone by the pricing rules from then on.
 func (s *Store) AddToCart(ctx context.Context, cartID, productID int64, qty float64, priceOverride *money.Amount) error {
 	if qty == 0 {
 		qty = 1
@@ -178,10 +188,6 @@ func (s *Store) AddToCart(ctx context.Context, cartID, productID int64, qty floa
 	product, err := s.Product(ctx, productID)
 	if err != nil {
 		return err
-	}
-	price := product.Price
-	if priceOverride != nil {
-		price = *priceOverride
 	}
 	if product.IsOpenPrice && priceOverride == nil {
 		return fmt.Errorf("add to cart: %w: %s needs a price", ErrConflict, product.Name)
@@ -192,14 +198,21 @@ func (s *Store) AddToCart(ctx context.Context, cartID, productID int64, qty floa
 			return err
 		}
 
+		if priceOverride != nil {
+			if err := insertCartLine(ctx, tx, cartID, product, qty, *priceOverride, models.PricingManual); err != nil {
+				return err
+			}
+			return s.recalc(ctx, tx, cartID)
+		}
+
 		var (
 			existingID int64
 			existQty   float64
 		)
 		err := tx.QueryRowContext(ctx, `
 			SELECT id, qty FROM sale_items
-			WHERE sale_id = ? AND product_id = ? AND unit_price_cents = ? AND discount_cents = 0
-			ORDER BY id DESC LIMIT 1`, cartID, productID, int64(price)).Scan(&existingID, &existQty)
+			WHERE sale_id = ? AND product_id = ? AND pricing_mode = 'auto'
+			ORDER BY id DESC LIMIT 1`, cartID, productID).Scan(&existingID, &existQty)
 		switch {
 		case err == nil:
 			if _, err := tx.ExecContext(ctx,
@@ -207,22 +220,106 @@ func (s *Store) AddToCart(ctx context.Context, cartID, productID int64, qty floa
 				return wrap("merge cart line", err)
 			}
 		case err == sql.ErrNoRows:
-			var position int
-			tx.QueryRowContext(ctx,
-				`SELECT COALESCE(MAX(position), 0) + 1 FROM sale_items WHERE sale_id = ?`, cartID).Scan(&position)
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO sale_items (sale_id, product_id, name, sku, qty, unit_price_cents,
-					unit_cost_cents, tax_rate_bp, position)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				cartID, productID, product.Name, product.SKU, qty, int64(price),
-				int64(product.Cost), product.TaxRateBP, position); err != nil {
-				return wrap("add cart line", err)
+			if err := insertCartLine(ctx, tx, cartID, product, qty, product.Price, models.PricingAuto); err != nil {
+				return err
 			}
 		default:
 			return wrap("find cart line", err)
 		}
+
+		if err := s.repriceCart(ctx, tx, cartID); err != nil {
+			return err
+		}
 		return s.recalc(ctx, tx, cartID)
 	})
+}
+
+// insertCartLine appends a line at the end of the basket.
+func insertCartLine(ctx context.Context, tx *sql.Tx, cartID int64, product models.Product, qty float64, price money.Amount, mode string) error {
+	var position int
+	tx.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(position), 0) + 1 FROM sale_items WHERE sale_id = ?`, cartID).Scan(&position)
+
+	// The list price on a hand-priced line is the price that was typed: nobody
+	// saved anything, so a receipt must not claim they did.
+	list := product.Price
+	if mode == models.PricingManual {
+		list = price
+	}
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO sale_items (sale_id, product_id, name, sku, qty, unit_price_cents,
+			list_price_cents, unit_cost_cents, tax_rate_bp, position, pricing_mode)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		cartID, product.ID, product.Name, product.SKU, qty, int64(price),
+		int64(list), int64(product.Cost), product.TaxRateBP, position, mode)
+	return wrap("add cart line", err)
+}
+
+// repriceCart re-prices every automatic line in a basket against the offers
+// running today.
+//
+// It runs after any change that could alter the answer — a line added, a
+// quantity nudged — and once more at checkout, so a basket parked over the end
+// of a promotion is charged at the price that is valid when it is finally paid
+// for, not the one it was quoted hours earlier. Hand-priced lines are skipped:
+// the rules never overrule a person.
+func (s *Store) repriceCart(ctx context.Context, tx *sql.Tx, cartID int64) error {
+	type line struct {
+		id         int64
+		productID  int64
+		categoryID int64
+		qty        float64
+		list       money.Amount
+	}
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT i.id, i.product_id, COALESCE(p.category_id, 0), i.qty, p.price_cents
+		FROM sale_items i
+		JOIN products p ON p.id = i.product_id
+		WHERE i.sale_id = ? AND i.pricing_mode = 'auto'`, cartID)
+	if err != nil {
+		return wrap("load lines to price", err)
+	}
+	var lines []line
+	for rows.Next() {
+		var (
+			l    line
+			list int64
+		)
+		if err := rows.Scan(&l.id, &l.productID, &l.categoryID, &l.qty, &list); err != nil {
+			rows.Close()
+			return wrap("scan line to price", err)
+		}
+		l.list = money.Amount(list)
+		lines = append(lines, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return wrap("iterate lines to price", err)
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+
+	now := time.Now()
+	promos, err := livePromotionsTx(ctx, tx, now)
+	if err != nil {
+		return err
+	}
+
+	for _, l := range lines {
+		q := pricing.Apply(l.list, l.qty, l.productID, l.categoryID, now, promos)
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE sale_items
+			SET unit_price_cents = ?, list_price_cents = ?, discount_cents = ?,
+			    promotion_id = ?, promotion_label = ?
+			WHERE id = ?`,
+			int64(q.UnitPrice), int64(q.ListPrice), int64(q.Discount),
+			q.PromotionID, q.Label, l.id); err != nil {
+			return wrap("apply promotion to line", err)
+		}
+	}
+	return nil
 }
 
 // SetCartLineQty changes a line quantity, removing the line at zero.
@@ -241,12 +338,21 @@ func (s *Store) SetCartLineQty(ctx context.Context, cartID, itemID int64, qty fl
 				return wrap("update cart line qty", err)
 			}
 		}
+		// A quantity change can win or lose a multibuy, so the line is priced
+		// again rather than keeping whatever it was quoted at one unit ago.
+		if err := s.repriceCart(ctx, tx, cartID); err != nil {
+			return err
+		}
 		return s.recalc(ctx, tx, cartID)
 	})
 }
 
 // SetCartLinePrice overrides the unit price on a line (open-price items,
 // manager price changes).
+//
+// Doing so takes the line out of the pricing rules for good: the promotion, if
+// there was one, is cleared, and nothing will quietly put it back. Whoever
+// typed the price is looking at the customer, and they win.
 func (s *Store) SetCartLinePrice(ctx context.Context, cartID, itemID int64, price money.Amount) error {
 	if price < 0 {
 		return fmt.Errorf("set price: %w: price cannot be negative", ErrConflict)
@@ -255,9 +361,12 @@ func (s *Store) SetCartLinePrice(ctx context.Context, cartID, itemID int64, pric
 		if err := requireHeld(ctx, tx, cartID); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE sale_items SET unit_price_cents = ? WHERE id = ? AND sale_id = ?`,
-			int64(price), itemID, cartID); err != nil {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE sale_items
+			SET unit_price_cents = ?, list_price_cents = ?, discount_cents = 0,
+			    promotion_id = 0, promotion_label = '', pricing_mode = 'manual'
+			WHERE id = ? AND sale_id = ?`,
+			int64(price), int64(price), itemID, cartID); err != nil {
 			return wrap("set line price", err)
 		}
 		return s.recalc(ctx, tx, cartID)
@@ -265,6 +374,10 @@ func (s *Store) SetCartLinePrice(ctx context.Context, cartID, itemID int64, pric
 }
 
 // SetCartLineDiscount sets a per-line discount amount.
+//
+// Like a price override this replaces the promotion rather than adding to it,
+// so the receipt never shows two reductions the cashier did not intend and the
+// customer cannot be charged an amount nobody can reconstruct.
 func (s *Store) SetCartLineDiscount(ctx context.Context, cartID, itemID int64, discount money.Amount) error {
 	if discount < 0 {
 		return fmt.Errorf("set discount: %w: discount cannot be negative", ErrConflict)
@@ -273,18 +386,44 @@ func (s *Store) SetCartLineDiscount(ctx context.Context, cartID, itemID int64, d
 		if err := requireHeld(ctx, tx, cartID); err != nil {
 			return err
 		}
-		var gross int64
+		var (
+			qty  float64
+			list int64
+		)
+		// The discount is measured against the shelf price, not the promoted
+		// one: "10% off" typed at the counter means 10% off the ticket price.
 		if err := tx.QueryRowContext(ctx,
-			`SELECT CAST(ROUND(qty * unit_price_cents) AS INTEGER) FROM sale_items WHERE id = ? AND sale_id = ?`,
-			itemID, cartID).Scan(&gross); err != nil {
+			`SELECT qty, CASE WHEN list_price_cents > 0 THEN list_price_cents ELSE unit_price_cents END
+			 FROM sale_items WHERE id = ? AND sale_id = ?`,
+			itemID, cartID).Scan(&qty, &list); err != nil {
 			return wrap("load line total", err)
 		}
-		if int64(discount) > gross {
+		gross := money.Amount(list).Mul(qty)
+		if discount > gross {
 			return fmt.Errorf("set discount: %w: discount is larger than the line total", ErrConflict)
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE sale_items SET discount_cents = ? WHERE id = ? AND sale_id = ?`,
-			int64(discount), itemID, cartID); err != nil {
+
+		if discount == 0 {
+			// Clearing the discount hands the line back to the pricing rules,
+			// so a cashier who takes one off by mistake gets the shop's own
+			// offer back rather than losing it for the rest of the sale.
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE sale_items SET discount_cents = 0, pricing_mode = 'auto'
+				WHERE id = ? AND sale_id = ?`, itemID, cartID); err != nil {
+				return wrap("clear line discount", err)
+			}
+			if err := s.repriceCart(ctx, tx, cartID); err != nil {
+				return err
+			}
+			return s.recalc(ctx, tx, cartID)
+		}
+
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE sale_items
+			SET unit_price_cents = ?, discount_cents = ?,
+			    promotion_id = 0, promotion_label = '', pricing_mode = 'manual'
+			WHERE id = ? AND sale_id = ?`,
+			list, int64(discount), itemID, cartID); err != nil {
 			return wrap("set line discount", err)
 		}
 		return s.recalc(ctx, tx, cartID)
@@ -301,7 +440,7 @@ func (s *Store) SetCartDiscount(ctx context.Context, cartID int64, discount mone
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE sales SET discount_cents = ? WHERE id = ?`, int64(discount), cartID); err != nil {
+			`UPDATE sales SET basket_discount_cents = ? WHERE id = ?`, int64(discount), cartID); err != nil {
 			return wrap("set cart discount", err)
 		}
 		return s.recalc(ctx, tx, cartID)
@@ -331,8 +470,9 @@ func (s *Store) ClearCart(ctx context.Context, cartID int64) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM sale_items WHERE sale_id = ?`, cartID); err != nil {
 			return wrap("clear cart", err)
 		}
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE sales SET discount_cents = 0, customer_id = NULL, note = '' WHERE id = ?`, cartID); err != nil {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE sales SET discount_cents = 0, basket_discount_cents = 0,
+				customer_id = NULL, note = '' WHERE id = ?`, cartID); err != nil {
 			return wrap("reset cart", err)
 		}
 		return s.recalc(ctx, tx, cartID)
@@ -407,8 +547,14 @@ func (s *Store) recalc(ctx context.Context, tx *sql.Tx, saleID int64) error {
 		return wrap("iterate lines for totals", err)
 	}
 
+	// The basket discount is read from its own column, never from
+	// discount_cents. That column is this function's output — the line
+	// discounts and the basket one added together — and reading it back as an
+	// input would take the line discounts off a second time every time anything
+	// on the sale changed.
 	var cartDiscount int64
-	if err := tx.QueryRowContext(ctx, `SELECT discount_cents FROM sales WHERE id = ?`, saleID).Scan(&cartDiscount); err != nil {
+	if err := tx.QueryRowContext(ctx,
+		`SELECT basket_discount_cents FROM sales WHERE id = ?`, saleID).Scan(&cartDiscount); err != nil {
 		return wrap("load cart discount", err)
 	}
 
@@ -478,8 +624,8 @@ func (s *Store) recalc(ctx context.Context, tx *sql.Tx, saleID int64) error {
 	return wrap("update sale totals", err)
 }
 
-// discountBreakdown splits the stored discount back into line and basket parts
-// for display. sales.discount_cents holds their sum.
+// recalcPublic runs the totals calculation in a transaction of its own, for
+// callers outside the cart-editing path.
 func (s *Store) recalcPublic(ctx context.Context, saleID int64) error {
 	return s.db.Tx(ctx, func(tx *sql.Tx) error { return s.recalc(ctx, tx, saleID) })
 }
@@ -621,6 +767,12 @@ func (s *Store) Checkout(ctx context.Context, cartID, userID, shiftID int64, ten
 	)
 	err = s.db.Tx(ctx, func(tx *sql.Tx) error {
 		if err := requireHeld(ctx, tx, cartID); err != nil {
+			return err
+		}
+		// Price the basket one last time before taking money for it. A basket
+		// held since yesterday must be charged at today's offers, not at the
+		// ones that happened to be running when it was first rung up.
+		if err := s.repriceCart(ctx, tx, cartID); err != nil {
 			return err
 		}
 		if err := s.recalc(ctx, tx, cartID); err != nil {

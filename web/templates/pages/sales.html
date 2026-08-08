@@ -135,11 +135,24 @@
       <table class="table">
         <thead><tr><th>{{t "sales.item"}}</th><th class="num">{{t "sales.qty"}}</th><th class="num">{{t "common.unit"}}</th><th class="num">{{t "common.total"}}</th></tr></thead>
         <tbody>
+          {{/* The price charged, read straight off the line. Nothing here is
+               recomputed from today's prices, so a sale looked up months later
+               reads exactly as its receipt did. */}}
           {{range .Sale.Items}}
             <tr>
-              <td>{{.Name}}<div class="tiny faint">{{.SKU}}{{if .RefundedQty}} · {{t "sales.n_refunded" (qty .RefundedQty)}}{{end}}</div></td>
+              <td>
+                {{.Name}}
+                {{if .IsPromoted}}<span class="promo">{{.PromoLabel}}</span>{{end}}
+                <div class="tiny faint">
+                  {{.SKU}}{{if .RefundedQty}} · {{t "sales.n_refunded" (qty .RefundedQty)}}{{end}}
+                  {{if .IsPromoted}} · {{t "receipt.saved"}} {{$.Settings.Currency}}{{money .Saving}}{{end}}
+                </div>
+              </td>
               <td class="num">{{qty .Qty}}</td>
-              <td class="num muted">{{$.Settings.Currency}}{{money .UnitPrice}}</td>
+              <td class="num muted">
+                {{$.Settings.Currency}}{{money .UnitPrice}}
+                {{if lt (cents .UnitPrice) (cents .Shelf)}}<s class="faint">{{$.Settings.Currency}}{{money .Shelf}}</s>{{end}}
+              </td>
               <td class="num bold">{{$.Settings.Currency}}{{money .Total}}</td>
             </tr>
           {{end}}

@@ -1630,6 +1630,17 @@
     letter-spacing: var(--ls-body-m);
   }
   .tile__price { margin-top: auto; font: var(--title-m); letter-spacing: var(--ls-title-m); }
+  /* The old price, struck through beside the new one. A promoted tile has to
+     read as a saving at a glance, from behind the counter, at speed. */
+  .tile__was {
+    margin-left: var(--sp-1);
+    font: var(--body-s);
+    letter-spacing: var(--ls-body-s);
+    color: var(--on-surface-variant);
+    opacity: 0.75;
+    text-decoration-thickness: 1px;
+  }
+  .tile__promo { display: block; margin-top: calc(var(--sp-1) * -1); }
   .tile__flag {
     position: absolute;
     top: var(--sp-2);
@@ -1736,6 +1747,24 @@
   }
   .line__meta .spacer { flex: 1; }
   .line__discount { color: var(--money); font-weight: 500; }
+  .line__promo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin-left: var(--sp-2);
+    color: var(--money);
+    font: var(--label-s);
+  }
+  .line__promo svg { width: 0.85em; height: 0.85em; }
+
+  /* What the offers were worth. Deliberately not a sum line: the totals above
+     already add up, and this is a fact about them, not a step in them. */
+  .savedline {
+    padding: 0.15rem 0;
+    color: var(--money);
+    font: var(--label-m);
+    letter-spacing: var(--ls-label-m);
+  }
 
   .stepper {
     display: inline-flex;
@@ -1959,6 +1988,18 @@
 
   .muted { color: var(--on-surface-variant); }
   .faint { color: var(--on-surface-variant); opacity: 0.75; }
+  .danger { color: var(--error); }
+
+  /* A promotion chip: the offer said in the fewest words that still mean it. */
+  .promo {
+    display: inline-block;
+    padding: 0 0.35rem;
+    border-radius: var(--shape-xs);
+    background: var(--money-container);
+    color: var(--on-money-container);
+    font: var(--label-s);
+    white-space: nowrap;
+  }
   .small { font: var(--body-m); letter-spacing: var(--ls-body-m); }
   .tiny { font: var(--body-s); letter-spacing: var(--ls-body-s); }
   .bold { font-weight: 500; }

@@ -1,0 +1,261 @@
+{{define "content"}}
+<div id="page">
+  <div class="page" data-page-title="{{t "promotions.promotions"}}">
+    <div class="page__head">
+      <div>
+        <h2>{{t "promotions.promotions"}}</h2>
+        <p>{{t "promotions.sale_prices_percentage_discounts_and"}}</p>
+      </div>
+      <span class="spacer"></span>
+      <button class="btn btn--primary" hx-get="/promotions/new" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset">
+        {{template "icon" "plus"}} {{t "promotions.new_promotion"}}
+      </button>
+    </div>
+
+    {{/* The rule the till follows, written where the person setting the offers
+         can read it. A precedence nobody can see is a precedence nobody
+         trusts when a customer queries their receipt. */}}
+    <div class="card">
+      <div class="card__body">
+        <p class="small muted" style="margin: 0">
+          {{t "promotions.precedence_explained"}}
+        </p>
+      </div>
+    </div>
+
+    {{template "promotion_list" .}}
+  </div>
+</div>
+{{end}}
+
+{{define "promotion_list"}}
+<div id="promotion-list" class="card">
+  <div class="card__head">
+    <h3>{{t "promotions.n_running_now" .Running}}</h3>
+    <span class="spacer"></span>
+    <div class="chiprow">
+      {{range $s := list "" "running" "scheduled" "paused" "ended"}}
+        <button type="button" class="chip" data-active="{{eq $.Status $s}}"
+                hx-get="/promotions{{if $s}}?status={{$s}}{{end}}"
+                hx-target="#promotion-list" hx-select="#promotion-list" hx-swap="outerHTML show:none"
+                hx-push-url="/promotions{{if $s}}?status={{$s}}{{end}}">
+          {{if eq $s ""}}{{t "common.all"}}{{else}}{{template "promo_status_name" $s}}{{end}}
+        </button>
+      {{end}}
+    </div>
+  </div>
+
+  <div class="card__body card__body--flush">
+    {{if .Promotions}}
+      <div class="tablewrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>{{t "promotions.promotion"}}</th>
+              <th>{{t "promotions.applies_to"}}</th>
+              <th>{{t "promotions.offer"}}</th>
+              <th>{{t "promotions.runs"}}</th>
+              <th>{{t "common.status"}}</th>
+              <th class="num">{{t "promotions.used_this_month"}}</th>
+              <th class="shrink"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Promotions}}
+              {{$use := index $.Usage .ID}}
+              <tr {{if not .IsActive}}style="opacity:.6"{{end}}>
+                <td>
+                  <strong>{{.Name}}</strong>
+                  {{if .Notes}}<div class="tiny faint truncate">{{.Notes}}</div>{{end}}
+                  {{if .Priority}}<div class="tiny faint">{{t "promotions.priority_n" .Priority}}</div>{{end}}
+                </td>
+                <td class="small">
+                  {{if .IsCategoryWide}}
+                    <span class="badge" data-tone="info">{{t "promotions.category"}}</span> {{.CategoryName}}
+                  {{else}}
+                    {{.ProductName}}
+                  {{end}}
+                </td>
+                <td class="small">{{template "promo_chip" dict "P" . "Currency" $.Settings.Currency}}</td>
+                <td class="small muted nowrap">{{template "promo_window" .}}</td>
+                <td>{{template "promo_status" .}}</td>
+                <td class="num small">
+                  {{if $use.Lines}}
+                    <strong>{{qty $use.Qty}}</strong> {{t "promotions.units"}}
+                    <div class="tiny faint">−{{$.Settings.Currency}}{{money $use.GivenAway}}</div>
+                  {{else}}
+                    <span class="faint">—</span>
+                  {{end}}
+                </td>
+                <td class="shrink">
+                  <div class="table__actions">
+                    <form hx-post="/promotions/{{.ID}}/active"
+                          hx-target="#promotion-list" hx-select="#promotion-list" hx-swap="outerHTML show:none">
+                      <input type="hidden" name="_csrf" value="{{$.CSRF}}">
+                      <input type="hidden" name="active" value="{{ternary .IsActive "0" "1"}}">
+                      <button class="btn btn--sm" type="submit">
+                        {{if .IsActive}}{{t "promotions.pause"}}{{else}}{{t "promotions.resume"}}{{end}}
+                      </button>
+                    </form>
+                    <button class="btn btn--sm btn--icon"
+                            hx-get="/promotions/{{.ID}}/edit" hx-target="#modal-host" hx-swap="innerHTML" hx-select="unset"
+                            aria-label="{{t "common.edit"}}">
+                      {{template "icon" "edit"}}
+                    </button>
+                    <button class="btn btn--sm btn--icon btn--danger"
+                            data-confirm="Delete {{.Name}}? Sales it priced keep the price they were charged."
+                            hx-post="/promotions/{{.ID}}/delete"
+                            hx-target="#promotion-list" hx-select="#promotion-list" hx-swap="outerHTML show:none"
+                            aria-label="{{t "common.delete"}}">
+                      {{template "icon" "trash"}}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      {{template "empty" dict "Icon" "🏷️" "Title" (t "promotions.no_promotions_yet") "Body" (t "promotions.set_up_a_sale_price_a_percentage_off_or_a")}}
+    {{end}}
+  </div>
+  <div class="card__foot">
+    <span class="small muted">{{t "promotions.the_shelf_price_never_changes"}}</span>
+  </div>
+</div>
+{{end}}
+
+{{define "promo_status_name"}}
+{{- if eq . "running"}}{{t "promotions.running"}}
+{{- else if eq . "scheduled"}}{{t "promotions.scheduled"}}
+{{- else if eq . "ended"}}{{t "promotions.ended"}}
+{{- else if eq . "paused"}}{{t "promotions.paused"}}
+{{- end}}
+{{end}}
+
+{{define "promotion_form"}}
+{{template "modal_open" dict
+    "Title" (ternary (gt .Promo.ID 0) (t "promotions.edit_promotion") (t "promotions.new_promotion"))
+    "Subtitle" (t "promotions.one_offer_prices_a_line_never_two")
+    "Size" "modal--md"}}
+  <form hx-post="/promotions{{if .Promo.ID}}/{{.Promo.ID}}{{end}}"
+        hx-target="#promotion-list" hx-select="#promotion-list" hx-swap="outerHTML show:none">
+    <input type="hidden" name="_csrf" value="{{.CSRF}}">
+    <div class="modal__body">
+      <div class="formgrid">
+        <div class="field span-2">
+          <label for="promo-name">{{t "promotions.name"}}</label>
+          <input class="input" id="promo-name" name="name" value="{{.Promo.Name}}"
+                 placeholder="{{t "promotions.eg_weekend_cola"}}" autofocus data-autofocus required>
+          <span class="field__hint">{{t "promotions.this_is_what_the_receipt_prints"}}</span>
+        </div>
+
+        <div class="field">
+          <label for="promo-kind">{{t "promotions.offer_type"}}</label>
+          <select class="select" id="promo-kind" name="kind" data-promo-kind>
+            <option value="sale_price" {{if .Promo.IsSalePrice}}selected{{end}}>{{t "promotions.sale_price"}}</option>
+            <option value="percent_off" {{if .Promo.IsPercentOff}}selected{{end}}>{{t "promotions.percentage_off"}}</option>
+            <option value="bundle" {{if .Promo.IsBundle}}selected{{end}}>{{t "promotions.multibuy"}}</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="promo-scope">{{t "promotions.applies_to"}}</label>
+          <select class="select" id="promo-scope" name="scope" data-promo-scope>
+            <option value="product" {{if not .Promo.IsCategoryWide}}selected{{end}}>{{t "promotions.one_product"}}</option>
+            <option value="category" {{if .Promo.IsCategoryWide}}selected{{end}}>{{t "promotions.a_whole_category"}}</option>
+          </select>
+        </div>
+
+        <div class="field span-2" data-promo-target="product">
+          <label for="promo-product">{{t "common.product"}}</label>
+          <select class="select" id="promo-product" name="product_id">
+            <option value="0">{{t "promotions.choose_a_product"}}</option>
+            {{range .Products}}
+              <option value="{{.ID}}" {{if eq $.Promo.ProductID .ID}}selected{{end}}>{{.Name}} — {{$.Settings.Currency}}{{money .Price}}</option>
+            {{end}}
+          </select>
+        </div>
+        <div class="field span-2" data-promo-target="category">
+          <label for="promo-category">{{t "common.category"}}</label>
+          <select class="select" id="promo-category" name="category_id">
+            <option value="0">{{t "promotions.choose_a_category"}}</option>
+            {{range .Categories}}
+              <option value="{{.ID}}" {{if eq $.Promo.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+          </select>
+        </div>
+
+        <div class="field" data-promo-field="sale_price">
+          <label for="promo-price">{{t "promotions.sale_price"}}</label>
+          <div class="inputgroup">
+            <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+            <input class="input input--money" id="promo-price" name="price" inputmode="decimal"
+                   value="{{if .Promo.Price}}{{moneyRaw .Promo.Price}}{{end}}" placeholder="0.00">
+          </div>
+          <span class="field__hint">{{t "promotions.applied_only_while_it_is_below_the_shelf"}}</span>
+        </div>
+
+        <div class="field" data-promo-field="percent_off">
+          <label for="promo-percent">{{t "promotions.discount"}}</label>
+          <div class="inputgroup">
+            <input class="input input--money" id="promo-percent" name="percent" inputmode="decimal"
+                   value="{{if .Promo.PercentBP}}{{.Promo.Percent}}{{end}}" placeholder="10">
+            <span class="inputgroup__prefix" style="border: 1px solid var(--line-strong); border-left: 0; border-radius: 0 var(--r-md) var(--r-md) 0">%</span>
+          </div>
+        </div>
+
+        <div class="field" data-promo-field="bundle">
+          <label for="promo-bundle-qty">{{t "promotions.buy_how_many"}}</label>
+          <input class="input" id="promo-bundle-qty" name="bundle_qty" type="number" step="any" min="2"
+                 value="{{if .Promo.BundleQty}}{{qty .Promo.BundleQty}}{{end}}" placeholder="2">
+        </div>
+        <div class="field" data-promo-field="bundle">
+          <label for="promo-bundle-price">{{t "promotions.for_how_much"}}</label>
+          <div class="inputgroup">
+            <span class="inputgroup__prefix">{{.Settings.Currency}}</span>
+            <input class="input input--money" id="promo-bundle-price" name="bundle_price" inputmode="decimal"
+                   value="{{if .Promo.BundlePrice}}{{moneyRaw .Promo.BundlePrice}}{{end}}" placeholder="5.00">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="promo-start">{{t "promotions.starts"}}</label>
+          <input class="input" id="promo-start" type="date" name="starts_on"
+                 value="{{if .Promo.StartsOn}}{{dateISO (ptrTime .Promo.StartsOn)}}{{end}}" placeholder=" ">
+        </div>
+        <div class="field">
+          <label for="promo-end">{{t "promotions.ends"}}</label>
+          <input class="input" id="promo-end" type="date" name="ends_on"
+                 value="{{if .Promo.EndsOn}}{{dateISO (ptrTime .Promo.EndsOn)}}{{end}}" placeholder=" ">
+          <span class="field__hint">{{t "promotions.leave_blank_to_run_until_you_stop_it"}}</span>
+        </div>
+
+        <div class="field">
+          <label for="promo-priority">{{t "promotions.priority"}}</label>
+          <input class="input" id="promo-priority" name="priority" inputmode="numeric"
+                 value="{{.Promo.Priority}}" placeholder="0">
+          <span class="field__hint">{{t "promotions.only_breaks_a_tie_between_equal_offers"}}</span>
+        </div>
+        <div class="field span-2">
+          <label for="promo-notes">{{t "common.notes"}}</label>
+          <input class="input" id="promo-notes" name="notes" value="{{.Promo.Notes}}" placeholder=" ">
+        </div>
+      </div>
+
+      <div class="switchrow mt-3">
+        <div class="switchrow__text">
+          <strong>{{t "promotions.active"}}</strong>
+          <span>{{t "promotions.pause_stops_it_without_losing_the_dates"}}</span>
+        </div>
+        <label class="check"><input type="checkbox" name="is_active" value="1" {{if .Promo.IsActive}}checked{{end}}></label>
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="button" class="btn" data-close-modal>{{t "common.cancel"}}</button>
+      <span class="spacer"></span>
+      <button type="submit" class="btn btn--primary">{{t "promotions.save_promotion"}}</button>
+    </div>
+  </form>
+{{template "modal_close"}}
+{{end}}

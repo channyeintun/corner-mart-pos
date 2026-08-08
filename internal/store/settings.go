@@ -28,6 +28,11 @@ const (
 	KeyAgePromptAge  = "default_min_age"
 	KeyReceiptPrefix = "receipt_prefix"
 	KeyLanguage      = "language"
+
+	// How the reorder worksheet reads the past and how far ahead it buys.
+	KeyReplenishWindow = "replenish_window_days"
+	KeyReplenishLead   = "replenish_lead_days"
+	KeyReplenishCover  = "replenish_cover_days"
 )
 
 // Settings is the typed view of the settings table used across the app.
@@ -48,6 +53,13 @@ type Settings struct {
 	RequireShift  bool
 	DefaultMinAge int
 	Language      string // default interface language; a till can override it locally
+
+	// Replenishment. Three numbers, all in days, because that is how a
+	// shopkeeper thinks about deliveries: how far back to read sales, how long
+	// the supplier takes, and how much shelf life to buy each time.
+	ReplenishWindowDays int
+	ReplenishLeadDays   int
+	ReplenishCoverDays  int
 
 	raw map[string]string
 }
@@ -148,8 +160,26 @@ func buildSettings(raw map[string]string) Settings {
 		RequireShift:  asBool(KeyRequireShift, true),
 		DefaultMinAge: asInt(KeyAgePromptAge, 21),
 		Language:      get(KeyLanguage, "en"),
-		raw:           raw,
+
+		// Clamped, not merely defaulted: a zero window would divide by zero
+		// working out a sales rate, and a zero lead time would tell the owner
+		// a delivery arrives the instant it is ordered.
+		ReplenishWindowDays: clampInt(asInt(KeyReplenishWindow, 30), 7, 365),
+		ReplenishLeadDays:   clampInt(asInt(KeyReplenishLead, 3), 0, 60),
+		ReplenishCoverDays:  clampInt(asInt(KeyReplenishCover, 14), 1, 180),
+
+		raw: raw,
 	}
+}
+
+func clampInt(v, low, high int) int {
+	if v < low {
+		return low
+	}
+	if v > high {
+		return high
+	}
+	return v
 }
 
 // SaveSettings upserts the given key/value pairs and invalidates the cache.
